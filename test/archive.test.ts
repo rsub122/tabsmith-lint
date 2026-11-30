@@ -122,7 +122,52 @@ describe("archive reader", () => {
     const second = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), cen + 4);
     const lied = Buffer.from(zip);
     lied.writeUInt32LE(10, second + 24); // claims 10 bytes uncompressed
-    withArchive(lied, ".zip", (p) => expect(() => analyzeInput(p, { version: "t" })).toThrow(/inflate/i));
+    withArchive(lied, ".zip", (p) => expect(() => analyzeInput(p, { version: "t" })).toThrow(/decompresses to more than the 10 bytes its zip header declares/));
+  });
+
+  it("lying-size zip bomb: purpose-written CLI error (no raw Node Buffer message), exit 3, temp dir removed", () => {
+    const privateTmp = mkdtempSync(join(tmpdir(), "tsl-bomb-"));
+    const saved = process.env.TMPDIR;
+    process.env.TMPDIR = privateTmp;
+    try {
+      const zip = buildZip([{ name: "manifest.json", data: MANIFEST }, { name: "bg.js", data: "a".repeat(200000) }]);
+      const cen = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+      const second = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), cen + 4);
+      const lied = Buffer.from(zip);
+      lied.writeUInt32LE(1024, second + 24); // declares 1 KiB, really 200 KB
+      const p = join(privateTmp, "bomb.zip");
+      writeFileSync(p, lied);
+      for (const fmt of ["human", "json"]) {
+        const r = run([p, "--format", fmt]);
+        expect(r.exitCode).toBe(3);
+        expect(r.stdout).toBeUndefined();
+        expect(r.stderr).toMatch(/^error: Refusing to extract bg\.js: it decompresses to more than the 1,024 bytes its zip header declares/);
+        expect(r.stderr).toMatch(/possible zip bomb/);
+        expect(r.stderr).toMatch(/Re-create it with a standard zip tool/);
+        expect(r.stderr).not.toMatch(/Cannot create a Buffer|ERR_BUFFER_TOO_LARGE/);
+      }
+      expect(readdirSync(privateTmp).filter((n) => n.startsWith("tabsmith-pkg-"))).toEqual([]);
+    } finally {
+      if (saved === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = saved;
+      rmSync(privateTmp, { recursive: true, force: true });
+    }
+  });
+
+  it("corrupt deflate data (not a size lie) gets a distinct 'corrupt' error, exit 3", () => {
+    const zip = buildZip([{ name: "manifest.json", data: MANIFEST }, { name: "bg.js", data: "console.log(1);".repeat(50) }]);
+    const cen = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    const second = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), cen + 4);
+    const localOff = zip.readUInt32LE(second + 42);
+    const dataStart = localOff + 30 + zip.readUInt16LE(localOff + 26) + zip.readUInt16LE(localOff + 28);
+    const bad = Buffer.from(zip);
+    bad[dataStart] = 0xff; // invalid deflate block type
+    withArchive(bad, ".zip", (p) => {
+      const r = run([p]);
+      expect(r.exitCode).toBe(3);
+      expect(r.stderr).toMatch(/Could not inflate bg\.js: the compressed data is corrupt/);
+      expect(r.stderr).not.toMatch(/zip bomb/);
+    });
   });
 
   it("never writes outside the temp dir (zip-slip) and never creates symlinks", () => {

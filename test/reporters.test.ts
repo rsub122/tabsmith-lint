@@ -30,9 +30,11 @@ describe("U10: reporters", () => {
     expect(r.browsers.chrome.findings.length).toBe(0);
   });
 
-  // The optional interest-signal line is OFF by default in v0.1 (no dead link shipped).
-  it("interest-signal line does not appear in human or JSON output", () => {
-    expect(renderHuman(report("pass-basic-mv3"))).not.toMatch(/monitor-waitlist|review status changes/);
-    expect(renderJson(report("pass-basic-mv3"))).not.toMatch(/monitor-waitlist|review status changes/);
+  // The old v0.1 waitlist line is gone; the star/feedback line lives in the CLI (see telemetry.test.ts).
+  it("no waitlist/interest line and no star line in reporter output", () => {
+    for (const out of [renderHuman(report("pass-basic-mv3")), renderJson(report("pass-basic-mv3"))]) {
+      expect(out).not.toMatch(/monitor-waitlist|review status changes/);
+      expect(out).not.toMatch(/Star the repo/);
+    }
   });
 });

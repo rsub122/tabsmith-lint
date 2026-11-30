@@ -39,6 +39,9 @@ npx tabsmith-lint ./my-extension.zip       # lint exactly what you upload (.zip 
 
 Exit codes: `0` pass · `1` needs fixes · `2` high rejection risk · `3` tool error.
 
+Optional, opt-in, anonymous usage stats: off by default and inert in this version (no
+endpoint, no network). See [Telemetry](#telemetry-opt-in-off-by-default) for exactly what would be sent.
+
 No install needed — `npx` runs the latest published version. Or install it: `npm i -g tabsmith-lint`.
 
 ## Develop
@@ -131,7 +134,9 @@ release extensions and the Google samples; 37 of 38 obfuscated samples flagged.
 CRX2/CRX3 file: header, then zip) and every rule runs on exactly what ships. The reader
 uses only Node built-ins (no new dependency); it never writes outside a private temp
 directory, never follows symlinks, refuses ZIP64/encrypted entries, and caps extracted
-code at 512 MiB. Inside an archive, `build/`/`dist/` folders are scanned like any other
+code at 512 MiB. An entry that decompresses to more than its zip header declares (a
+zip bomb with a lying size, or a corrupt archive) is refused with exit 3 and a message
+saying exactly that. Inside an archive, `build/`/`dist/` folders are scanned like any other
 code because they ship. If `manifest.json` sits inside a folder in the zip (the classic
 "zipped the folder, not its contents" mistake) you get exit 3 with that explanation.
 The package rules:
@@ -157,6 +162,57 @@ Two rules are intentionally conservative in v0.1 (trust is the product): **PERM0
 at `fix` severity, not `reject` — a static linter can't always tell a real problem from
 a sandboxed or unreachable one, so they surface for you to verify rather than condemn.
 Each is gated behind a single severity constant for later promotion.
+
+## Telemetry (opt-in, off by default)
+
+tabsmith-lint can send anonymous usage stats, **only if you say yes**. In this version
+**no endpoint is configured, so it makes no network requests at all and never asks.**
+The switch below exists so the consent flow is in place before a backend does.
+
+When an endpoint is configured (`TABSMITH_TELEMETRY_URL`, or `"endpoint"` in
+`~/.tabsmith/config.json`; only `https://`, or `http://localhost` for testing):
+
+- The first **interactive** run asks once: `Send anonymous usage stats to help improve
+  tabsmith-lint? (y/N)`. The default is **No**. Your answer is saved in
+  `~/.tabsmith/config.json` and you are not asked again.
+- `tabsmith-lint --telemetry on` / `--telemetry off` changes the saved answer (also
+  accepted alongside a normal lint run).
+- `TABSMITH_TELEMETRY=0` (or `false`/`off`) turns it off, whatever was saved.
+- In CI (`CI`, `GITHUB_ACTIONS`, etc.) or when stdin/stdout is not a terminal it is
+  **off and never prompts**, even if you said yes on your own machine. The only way to
+  opt in there is to set `TABSMITH_TELEMETRY=1` explicitly.
+- The ping is one HTTPS `POST` after the output is printed, with a 1.5-second timeout.
+  It never changes the output or the exit code, and failures are silent.
+- `TABSMITH_HOME` moves `~/.tabsmith` elsewhere.
+
+**Exactly what is sent** (the complete payload; see `buildPayload()` in
+`src/telemetry/index.ts`):
+
+```json
+{
+  "schema": 1,
+  "id": "3f0c6a5e-6a51-4c1e-9a43-2a3b1d0f9e77",
+  "tool": "tabsmith-lint",
+  "version": "0.7.0",
+  "timestamp": "2026-11-30T15:00:00.000Z",
+  "os": "linux",
+  "node": "20.11.1",
+  "ci": false,
+  "rules": { "PERM001": 2, "MV3002": 1 }
+}
+```
+
+- `id`: a random UUID created the first time a ping is sent, stored in
+  `~/.tabsmith/id`. It is not derived from anything about you or your machine; delete
+  the file to reset it.
+- `os`: Node's `process.platform` (`linux`, `darwin`, `win32`). `node`: the Node.js version.
+- `rules`: how many findings each rule ID produced. Only IDs shaped like `PERM001` are
+  kept, so no free text can be included.
+
+**Never sent:** file names or paths, code, manifest contents (name, permissions, URLs),
+finding messages, usernames, emails or hostnames. The tool does not send your IP on
+purpose; any server necessarily sees the connection's IP, and the backend is meant to
+drop it rather than store it.
 
 ## License
 

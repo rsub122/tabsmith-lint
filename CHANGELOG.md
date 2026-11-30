@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-11-30
+
+### Added
+- **Opt-in anonymous telemetry, shipped inert.** No endpoint is configured in this
+  release, so tabsmith-lint makes no network requests and never prompts. When an
+  endpoint is set (`TABSMITH_TELEMETRY_URL` or `"endpoint"` in
+  `~/.tabsmith/config.json`; `https://` only, or `http://localhost`):
+  - the first interactive run asks once, `Send anonymous usage stats to help improve
+    tabsmith-lint? (y/N)`, default No, and saves the answer;
+  - `--telemetry on|off` changes it; `TABSMITH_TELEMETRY=0` always disables it;
+  - in CI or a non-TTY it is off and never prompts (`TABSMITH_TELEMETRY=1` is the only
+    explicit opt-in there);
+  - the payload is a random install ID (`~/.tabsmith/id`, created on the first ping),
+    tool version, timestamp, OS platform, Node version, a CI flag and per-rule finding
+    counts. Never file names, paths, code, manifest contents, usernames or emails. The
+    README lists the exact payload;
+  - one fire-and-forget `POST` after output, 1.5 s timeout, silent on failure, never
+    changes the output or the exit code. `TABSMITH_HOME` relocates `~/.tabsmith`.
+- An unobtrusive "Using tabsmith-lint? Star the repo or tell us at …/issues" line at the
+  end of human output in an interactive terminal. Never in `--format json`, in CI, or
+  when output is piped. The unused v0.1 waitlist-line constant is removed.
+
+### Changed
+- **Zip bomb with a lying declared size:** instead of Node's raw "Cannot create a
+  Buffer larger than N bytes", the error now says the entry decompresses to more than
+  the size its zip header declares, that the archive is corrupt or deliberately
+  malformed (a possible zip bomb), and to re-create it with a standard zip tool. Exit
+  code 3 and temp-dir cleanup are unchanged. Other inflate failures say the compressed
+  data is corrupt.
+
 ## [0.6.0] - 2026-11-26
 
 ### Added

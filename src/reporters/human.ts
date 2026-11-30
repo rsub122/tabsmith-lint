@@ -1,12 +1,6 @@
 import type { LintReport, Finding, Severity, Verdict } from "../engine/model.js";
 import { SEVERITY_ORDER } from "../engine/verdict.js";
 
-// Optional interest-signal line, shown once after a human-mode run (suppressed in
-// JSON and under --min-severity reject). Off by default in v0.1 — enable only when
-// WAITLIST_URL points to a real page. Behind a constant so it's easy to toggle.
-export const SHOW_DEMAND_LINE = false;
-export const WAITLIST_URL = "https://tabsmith-lint.dev/monitor-waitlist";
-
 const VERDICT_HEADER: Record<Verdict, string> = {
   pass: "PASS",
   needs_fixes: "NEEDS FIXES",
@@ -19,7 +13,7 @@ const VERDICT_WORDS: Record<Verdict, string> = {
   high_rejection_risk: "high rejection risk",
 };
 
-export function renderHuman(report: LintReport, minSeverity: Severity = "info"): string {
+export function renderHuman(report: LintReport, _minSeverity: Severity = "info"): string {
   const chrome = report.browsers.chrome;
   const lines: string[] = [];
 
@@ -43,11 +37,6 @@ export function renderHuman(report: LintReport, minSeverity: Severity = "info"):
   }
 
   lines.push(`Verdict: ${VERDICT_WORDS[chrome.verdict]} (${countLabel(chrome.findings)})`);
-
-  if (SHOW_DEMAND_LINE && minSeverity !== "reject") {
-    lines.push("");
-    lines.push(`Want alerts if your published extension is removed or its review status changes? → ${WAITLIST_URL}`);
-  }
 
   return lines.join("\n");
 }

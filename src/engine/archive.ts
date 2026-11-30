@@ -176,7 +176,17 @@ function readEntryData(fd: number, e: ArchiveEntry): Buffer {
     try {
       return inflateRawSync(raw, { maxOutputLength: Math.max(e.size, 1) });
     } catch (err) {
-      throw new ManifestError(`Could not inflate ${e.relPath}: ${(err as Error).message}`);
+      // zlib stops at maxOutputLength with ERR_BUFFER_TOO_LARGE ("Cannot create a
+      // Buffer larger than N bytes"). Here that means the entry decompresses to
+      // more than its header claims: a zip bomb or a corrupt/hand-edited archive.
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ERR_BUFFER_TOO_LARGE" || /Cannot create a Buffer larger than/i.test((err as Error).message)) {
+        throw new ManifestError(
+          `Refusing to extract ${e.relPath}: it decompresses to more than the ${e.size.toLocaleString("en-US")} bytes its zip header declares. ` +
+            `The archive is corrupt or deliberately malformed (a possible zip bomb). Re-create it with a standard zip tool and lint it again.`,
+        );
+      }
+      throw new ManifestError(`Could not inflate ${e.relPath}: the compressed data is corrupt (${(err as Error).message})`);
     }
   }
   throw new ManifestError(`Unsupported zip compression method ${e.method} (${e.relPath})`);

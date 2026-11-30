@@ -8,15 +8,31 @@ import { ManifestError } from "./engine/manifest.js";
 import { verdictExitCode } from "./engine/verdict.js";
 import { renderHuman } from "./reporters/human.js";
 import { renderJson } from "./reporters/json.js";
+import { afterRun, isCI, resolveEndpoint, saveChoice, tabsmithHome, type Env, type TelemetryChoice, type TelemetryContext } from "./telemetry/index.js";
 
 export interface CliResult {
   exitCode: 0 | 1 | 2 | 3;
   stdout?: string;
   stderr?: string;
+  /** set when a lint actually ran (exit 0-2): the rule IDs that fired, for opt-in telemetry */
+  ruleIds?: string[];
+}
+
+export const REPO_URL = "https://github.com/rsub122/tabsmith-lint";
+export const STAR_LINE = `Using tabsmith-lint? Star the repo or tell us at ${REPO_URL}/issues`;
+
+export interface RunContext {
+  env: Env;
+  /** stdin and stdout are both terminals */
+  interactive: boolean;
+}
+
+function defaultContext(): RunContext {
+  return { env: process.env, interactive: !!process.stdin.isTTY && !!process.stdout.isTTY };
 }
 
 const USAGE =
-  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json] [--browser chrome] [--min-severity reject|fix|info]";
+  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json] [--browser chrome] [--min-severity reject|fix|info] [--telemetry on|off]";
 
 function version(): string {
   try {
@@ -50,6 +66,9 @@ Options:
   --format human|json              output format (default: human)
   --browser chrome                 target browser (only chrome is supported for now)
   --min-severity reject|fix|info   minimum severity to report (default: info)
+  --telemetry on|off               save your choice for opt-in anonymous usage stats
+                                   (off by default; TABSMITH_TELEMETRY=0 always disables;
+                                   see the README for exactly what is sent)
   -v, --version                    print version
   -h, --help                       show this help
 
@@ -57,8 +76,9 @@ Exit codes: 0 pass | 1 needs fixes | 2 high rejection risk | 3 tool error
 Docs: https://github.com/rsub122/tabsmith-lint`;
 }
 
-export function run(argv: string[]): CliResult {
+export function run(argv: string[], ctx: RunContext = defaultContext()): CliResult {
   let dir: string | undefined;
+  let telemetry: string | undefined;
   let format = "human";
   let browser = "chrome";
   let minSeverity: Severity = "info";
@@ -68,11 +88,23 @@ export function run(argv: string[]): CliResult {
     if (arg === "--format") format = argv[++i];
     else if (arg === "--browser") browser = argv[++i];
     else if (arg === "--min-severity") minSeverity = argv[++i] as Severity;
+    else if (arg === "--telemetry") telemetry = argv[++i] ?? "";
     else if (arg === "-h" || arg === "--help") return { exitCode: 0, stdout: helpText() };
     else if (arg === "-v" || arg === "--version") return { exitCode: 0, stdout: version() };
     else if (arg.startsWith("--")) return { exitCode: 3, stderr: `Unknown option: ${arg}\n${USAGE}` };
     else if (dir === undefined) dir = arg;
     else return { exitCode: 3, stderr: `Unexpected argument: ${arg}\n${USAGE}` };
+  }
+
+  let telemetryNote = "";
+  if (telemetry !== undefined) {
+    if (telemetry !== "on" && telemetry !== "off") return { exitCode: 3, stderr: `Invalid --telemetry "${telemetry}" (expected on|off).` };
+    const saved = saveChoice(telemetry as TelemetryChoice, ctx.env);
+    telemetryNote = saved
+      ? `Telemetry ${telemetry === "on" ? "enabled" : "disabled"} (saved in ${tabsmithHome(ctx.env)}).`
+      : `Telemetry ${telemetry === "on" ? "enabled" : "disabled"} for this run only (could not save to ${tabsmithHome(ctx.env)}).`;
+    if (telemetry === "on" && !resolveEndpoint(ctx.env)) telemetryNote += " No telemetry endpoint is configured in this version, so nothing is sent.";
+    if (!dir) return { exitCode: 0, stdout: telemetryNote };
   }
 
   if (!dir) return { exitCode: 3, stderr: `No extension directory or .zip/.crx provided.\n${USAGE}` };
@@ -88,8 +120,15 @@ export function run(argv: string[]): CliResult {
     return { exitCode: 3, stderr: `error: ${msg}` };
   }
 
-  const stdout = format === "json" ? renderJson(report) : renderHuman(report, minSeverity);
-  return { exitCode: verdictExitCode(report.browsers.chrome.verdict), stdout };
+  let stdout = format === "json" ? renderJson(report) : renderHuman(report, minSeverity);
+  // One unobtrusive line for humans at a terminal; never in JSON, CI or piped output.
+  if (format === "human" && ctx.interactive && !isCI(ctx.env)) stdout += `\n\n${STAR_LINE}`;
+  return {
+    exitCode: verdictExitCode(report.browsers.chrome.verdict),
+    stdout,
+    stderr: telemetryNote || undefined,
+    ruleIds: report.browsers.chrome.findings.map((f) => f.ruleId),
+  };
 }
 
 // Run as a CLI only when invoked directly (not when imported by tests). npm/npx
@@ -103,8 +142,13 @@ try {
   invokedDirectly = false;
 }
 if (invokedDirectly) {
-  const result = run(process.argv.slice(2));
+  const ctx: TelemetryContext = defaultContext();
+  const result = run(process.argv.slice(2), ctx);
   if (result.stdout) console.log(result.stdout);
   if (result.stderr) console.error(result.stderr);
-  process.exit(result.exitCode);
+  // Opt-in usage stats, after all output is written. Inert without an endpoint;
+  // never throws, never changes the exit code, bounded by a short timeout.
+  const finish = () => process.exit(result.exitCode);
+  if (result.ruleIds) afterRun({ version: version(), ruleIds: result.ruleIds, ctx }).then(finish, finish);
+  else finish();
 }
