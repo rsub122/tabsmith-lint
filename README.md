@@ -6,7 +6,7 @@
 <a href="https://github.com/rsub122/tabsmith-lint/actions/workflows/ci.yml"><img alt="CI" height="28" src="https://img.shields.io/github/actions/workflow/status/rsub122/tabsmith-lint/ci.yml?branch=main&logo=github&label=CI"></a>
 <a href="https://github.com/rsub122/tabsmith-lint/blob/main/package.json"><img alt="node" height="28" src="https://img.shields.io/node/v/tabsmith-lint?logo=node.js"></a>
 <a href="LICENSE"><img alt="license" height="28" src="https://img.shields.io/npm/l/tabsmith-lint?color=blue"></a>
-<a href="https://packagephobia.com/result?p=tabsmith-lint"><img alt="install size" height="28" src="https://packagephobia.com/badge?p=tabsmith-lint"></a>
+<a href="https://www.npmjs.com/package/tabsmith-lint"><img alt="install size" height="28" src="https://img.shields.io/npm/unpacked-size/tabsmith-lint?label=install%20size"></a>
 <a href="https://github.com/rsub122/tabsmith-lint/stargazers"><img alt="GitHub stars" height="28" src="https://img.shields.io/github/stars/rsub122/tabsmith-lint?style=flat&logo=github"></a>
 </p>
 
