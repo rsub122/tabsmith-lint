@@ -23,6 +23,8 @@ import { computeVerdict, filterByMinSeverity } from "./verdict.js";
 export interface AnalyzeOptions {
   version: string;
   minSeverity?: Severity;
+  /** rule IDs whose findings are dropped (--ignore); they affect neither output nor verdict */
+  ignore?: string[];
   /** internal: set by analyzeInput when rootDir is an extracted archive */
   package?: PackageInfo;
   /** internal: path to report as inputPath (the archive, not the temp dir) */
@@ -112,7 +114,8 @@ export function analyze(rootDir: string, options: AnalyzeOptions): LintReport {
       file: s.relPath,
     }));
 
-  const allFindings = [...ruleFindings, ...parseFindings];
+  const ignored = new Set(options.ignore ?? []);
+  const allFindings = [...ruleFindings, ...parseFindings].filter((f) => !ignored.has(f.ruleId));
   // --min-severity is a threshold, not just a display filter: it gates both the
   // reported findings AND the verdict/exit code. This mirrors eslint --quiet
   // (suppressing warnings makes a warning-only run exit 0). So `--min-severity

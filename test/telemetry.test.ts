@@ -51,15 +51,39 @@ afterEach(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const env = (extra: Env = {}): Env => ({ TABSMITH_HOME: home, ...extra });
+// Tests must never reach the real built-in endpoint: default every test env to
+// an explicit empty URL (= inert). Tests that want a (local) endpoint pass one.
+const env = (extra: Env = {}): Env => ({ TABSMITH_HOME: home, TABSMITH_TELEMETRY_URL: "", ...extra });
 const noAsk = async (): Promise<"on" | "off"> => {
   throw new Error("must not prompt");
 };
 
-describe("telemetry: inert by default (this release ships with no endpoint)", () => {
-  it("DEFAULT_ENDPOINT is empty", () => {
-    expect(DEFAULT_ENDPOINT).toBe("");
-    expect(resolveEndpoint(env())).toBeUndefined();
+describe("telemetry: built-in endpoint, opt-in only", () => {
+  it("DEFAULT_ENDPOINT is the https Worker URL and is used when nothing overrides it", () => {
+    expect(DEFAULT_ENDPOINT).toBe("https://tabsmith-lint-telemetry.tabsmith-lint.workers.dev/v1/events");
+    expect(new URL(DEFAULT_ENDPOINT).protocol).toBe("https:");
+    expect(resolveEndpoint({ TABSMITH_HOME: home })).toBe(DEFAULT_ENDPOINT);
+    expect(resolveEndpoint(env())).toBeUndefined(); // TABSMITH_TELEMETRY_URL="" = inert
+  });
+
+  it("with the built-in endpoint, a fresh interactive user is PROMPTED (never auto-enrolled) and non-interactive/CI users are not", () => {
+    const e = { TABSMITH_HOME: home };
+    expect(decide({ env: e, interactive: true })).toEqual({ action: "prompt", endpoint: DEFAULT_ENDPOINT });
+    expect(decide({ env: e, interactive: false }).action).toBe("none");
+    expect(decide({ env: { ...e, CI: "true" }, interactive: true }).action).toBe("none");
+    expect(decide({ env: { ...e, GITHUB_ACTIONS: "true" }, interactive: true }).action).toBe("none");
+    expect(decide({ env: { ...e, TABSMITH_TELEMETRY: "0" }, interactive: true }).action).toBe("none");
+    saveChoice("off", e);
+    expect(decide({ env: e, interactive: true }).action).toBe("none");
+    expect(PROMPT_TEXT).toMatch(/\(y\/N\)/); // default answer is No
+  });
+
+  it("the prompt defaults to No: an empty answer saves off and sends nothing", async () => {
+    const e = { TABSMITH_HOME: home };
+    const r = await afterRun({ version: "1.0.0", ruleIds: ["PERM001"], ctx: { env: e, interactive: true }, ask: async () => "off" });
+    expect(r).toBe("declined");
+    expect(readConfig(e).telemetry).toBe("off");
+    expect(hits).toHaveLength(0);
   });
 
   it("with no endpoint: no prompt, no ID file, no network, even if opted in every way", async () => {
@@ -74,7 +98,7 @@ describe("telemetry: inert by default (this release ships with no endpoint)", ()
 
   it("a fresh home stays empty after an inert run", async () => {
     const fresh = join(home, "fresh");
-    expect(await afterRun({ version: "1.0.0", ruleIds: [], ctx: { env: { TABSMITH_HOME: fresh }, interactive: true }, ask: noAsk })).toBe("none");
+    expect(await afterRun({ version: "1.0.0", ruleIds: [], ctx: { env: { TABSMITH_HOME: fresh, TABSMITH_TELEMETRY_URL: "" }, interactive: true }, ask: noAsk })).toBe("none");
     expect(existsSync(fresh)).toBe(false);
   });
 });
@@ -93,7 +117,7 @@ describe("telemetry: configuration", () => {
     expect(resolveEndpoint(env({ TABSMITH_TELEMETRY_URL: "ftp://x/" }))).toBeUndefined();
     mkdirSync(home, { recursive: true });
     writeFileSync(join(home, "config.json"), JSON.stringify({ endpoint: "https://cfg.example.com/p" }));
-    expect(resolveEndpoint(env())).toBe("https://cfg.example.com/p");
+    expect(resolveEndpoint({ TABSMITH_HOME: home })).toBe("https://cfg.example.com/p");
     expect(resolveEndpoint(env({ TABSMITH_TELEMETRY_URL: "https://env.example.com/p" }))).toBe("https://env.example.com/p");
     expect(resolveEndpoint(env({ TABSMITH_TELEMETRY_URL: "" }))).toBeUndefined(); // empty env = explicitly inert
   });
@@ -267,7 +291,9 @@ describe("CLI: --telemetry and the star line", () => {
     const r = run(["--telemetry", "on"], { env: env(), interactive: false });
     expect(r.exitCode).toBe(0);
     expect(r.stdout).toMatch(/Telemetry enabled/);
-    expect(r.stdout).toMatch(/No telemetry endpoint is configured in this version, so nothing is sent/);
+    expect(r.stdout).toMatch(/No telemetry endpoint is configured in this version, so nothing is sent/); // env() sets an empty URL
+    const withEp = run(["--telemetry", "on"], { env: { TABSMITH_HOME: home }, interactive: false });
+    expect(withEp.stdout).not.toMatch(/No telemetry endpoint/);
     expect(readConfig(env()).telemetry).toBe("on");
     const off = run(["--telemetry", "off"], { env: env(), interactive: false });
     expect(off.exitCode).toBe(0);

@@ -34,13 +34,16 @@ Chrome reviewers flag:
 npx tabsmith-lint ./my-extension
 npx tabsmith-lint ./my-extension --format json
 npx tabsmith-lint ./my-extension --min-severity reject
+npx tabsmith-lint ./my-extension --ignore PERM001,PKG001   # drop findings from these rules
+npx tabsmith-lint ./my-extension --fail-on reject          # only reject-level findings fail the build
 npx tabsmith-lint ./my-extension.zip       # lint exactly what you upload (.zip or .crx)
 ```
 
 Exit codes: `0` pass · `1` needs fixes · `2` high rejection risk · `3` tool error.
 
-Optional, opt-in, anonymous usage stats: off by default and inert in this version (no
-endpoint, no network). See [Telemetry](#telemetry-opt-in-off-by-default) for exactly what would be sent.
+Optional, opt-in, anonymous usage stats: **off unless you say yes** (the prompt defaults
+to No; never in CI or non-interactive runs). See [Telemetry](#telemetry-opt-in-off-by-default)
+for exactly what is sent.
 
 No install needed — `npx` runs the latest published version. Or install it: `npm i -g tabsmith-lint`.
 
@@ -165,12 +168,15 @@ Each is gated behind a single severity constant for later promotion.
 
 ## Telemetry (opt-in, off by default)
 
-tabsmith-lint can send anonymous usage stats, **only if you say yes**. In this version
-**no endpoint is configured, so it makes no network requests at all and never asks.**
-The switch below exists so the consent flow is in place before a backend does.
+tabsmith-lint can send anonymous usage stats, **only if you say yes**. Since v0.8.0 a
+built-in endpoint exists (a small Cloudflare Worker with a D1 database,
+`https://tabsmith-lint-telemetry.tabsmith-lint.workers.dev/v1/events`), but nothing is
+sent until you opt in. Until you answer, a run makes no network request.
+Override the endpoint with `TABSMITH_TELEMETRY_URL` or `"endpoint"` in
+`~/.tabsmith/config.json` (only `https://`, or `http://localhost` for testing);
+`TABSMITH_TELEMETRY_URL=""` makes the tool fully inert.
 
-When an endpoint is configured (`TABSMITH_TELEMETRY_URL`, or `"endpoint"` in
-`~/.tabsmith/config.json`; only `https://`, or `http://localhost` for testing):
+How it behaves:
 
 - The first **interactive** run asks once: `Send anonymous usage stats to help improve
   tabsmith-lint? (y/N)`. The default is **No**. Your answer is saved in
@@ -193,7 +199,7 @@ When an endpoint is configured (`TABSMITH_TELEMETRY_URL`, or `"endpoint"` in
   "schema": 1,
   "id": "3f0c6a5e-6a51-4c1e-9a43-2a3b1d0f9e77",
   "tool": "tabsmith-lint",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "timestamp": "2026-11-30T15:00:00.000Z",
   "os": "linux",
   "node": "20.11.1",
@@ -211,8 +217,8 @@ When an endpoint is configured (`TABSMITH_TELEMETRY_URL`, or `"endpoint"` in
 
 **Never sent:** file names or paths, code, manifest contents (name, permissions, URLs),
 finding messages, usernames, emails or hostnames. The tool does not send your IP on
-purpose; any server necessarily sees the connection's IP, and the backend is meant to
-drop it rather than store it.
+purpose; any server necessarily sees the connection's IP, and the backend does not
+store it.
 
 ## License
 

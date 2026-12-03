@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { Severity } from "./engine/model.js";
 import { analyzeInput } from "./engine/analyze.js";
 import { ManifestError } from "./engine/manifest.js";
+import { KNOWN_RULE_IDS } from "./rules/ids.js";
 import { verdictExitCode } from "./engine/verdict.js";
 import { renderHuman } from "./reporters/human.js";
 import { renderJson } from "./reporters/json.js";
@@ -32,7 +33,7 @@ function defaultContext(): RunContext {
 }
 
 const USAGE =
-  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json] [--browser chrome] [--min-severity reject|fix|info] [--telemetry on|off]";
+  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json] [--browser chrome] [--min-severity reject|fix|info] [--ignore RULE[,RULE...]] [--fail-on reject|fix|none] [--telemetry on|off]";
 
 function version(): string {
   try {
@@ -66,6 +67,13 @@ Options:
   --format human|json              output format (default: human)
   --browser chrome                 target browser (only chrome is supported for now)
   --min-severity reject|fix|info   minimum severity to report (default: info)
+  --ignore RULE[,RULE...]          drop findings from these rule IDs (e.g. PERM001,PKG001);
+                                   repeatable; an unknown ID is an error. Ignored findings
+                                   affect neither the output nor the verdict
+  --fail-on reject|fix|none        lowest verdict that makes the exit code non-zero
+                                   (default: fix). "reject" exits 0 when only fix/info
+                                   findings remain; "none" always exits 0 unless the tool
+                                   itself errors (exit 3). Output still shows every finding
   --telemetry on|off               save your choice for opt-in anonymous usage stats
                                    (off by default; TABSMITH_TELEMETRY=0 always disables;
                                    see the README for exactly what is sent)
@@ -82,12 +90,16 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
   let format = "human";
   let browser = "chrome";
   let minSeverity: Severity = "info";
+  const ignore: string[] = [];
+  let failOn = "fix";
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--format") format = argv[++i];
     else if (arg === "--browser") browser = argv[++i];
     else if (arg === "--min-severity") minSeverity = argv[++i] as Severity;
+    else if (arg === "--ignore") ignore.push(...(argv[++i] ?? "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean));
+    else if (arg === "--fail-on") failOn = argv[++i] ?? "";
     else if (arg === "--telemetry") telemetry = argv[++i] ?? "";
     else if (arg === "-h" || arg === "--help") return { exitCode: 0, stdout: helpText() };
     else if (arg === "-v" || arg === "--version") return { exitCode: 0, stdout: version() };
@@ -112,9 +124,13 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
   if (!["human", "json"].includes(format)) return { exitCode: 3, stderr: `Invalid --format "${format}" (expected human|json).` };
   if (!["reject", "fix", "info"].includes(minSeverity)) return { exitCode: 3, stderr: `Invalid --min-severity "${minSeverity}" (expected reject|fix|info).` };
 
+  if (!["reject", "fix", "none"].includes(failOn)) return { exitCode: 3, stderr: `Invalid --fail-on "${failOn}" (expected reject|fix|none).` };
+  const unknown = ignore.filter((id) => !KNOWN_RULE_IDS.includes(id));
+  if (unknown.length) return { exitCode: 3, stderr: `Unknown rule ID in --ignore: ${unknown.join(", ")}. Known IDs: ${KNOWN_RULE_IDS.join(", ")}.` };
+
   let report;
   try {
-    report = analyzeInput(dir, { version: version(), minSeverity });
+    report = analyzeInput(dir, { version: version(), minSeverity, ignore });
   } catch (e) {
     const msg = e instanceof ManifestError ? e.message : (e as Error).message;
     return { exitCode: 3, stderr: `error: ${msg}` };
@@ -123,8 +139,11 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
   let stdout = format === "json" ? renderJson(report) : renderHuman(report, minSeverity);
   // One unobtrusive line for humans at a terminal; never in JSON, CI or piped output.
   if (format === "human" && ctx.interactive && !isCI(ctx.env)) stdout += `\n\n${STAR_LINE}`;
+  let exitCode = verdictExitCode(report.browsers.chrome.verdict);
+  if (failOn === "none") exitCode = 0;
+  else if (failOn === "reject" && exitCode === 1) exitCode = 0;
   return {
-    exitCode: verdictExitCode(report.browsers.chrome.verdict),
+    exitCode,
     stdout,
     stderr: telemetryNote || undefined,
     ruleIds: report.browsers.chrome.findings.map((f) => f.ruleId),

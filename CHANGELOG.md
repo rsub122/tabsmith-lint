@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-03
+
+### Added
+- `--ignore RULE[,RULE...]` (repeatable, case-insensitive) drops findings from the named
+  rules. Ignored findings affect neither the output nor the verdict. An unknown rule ID
+  is a usage error (exit 3) so a typo cannot silently ignore nothing.
+- `--fail-on reject|fix|none` sets the lowest verdict that makes the exit code non-zero
+  (default `fix`, the previous behaviour). `reject` exits 0 when only fix/info findings
+  remain; `none` always exits 0 for a lint (tool errors still exit 3). Output is unchanged;
+  unlike `--min-severity`, the findings are still shown.
+
+### Changed
+- **Telemetry now has a built-in endpoint** (a Cloudflare Worker + D1 database,
+  `https://tabsmith-lint-telemetry.tabsmith-lint.workers.dev/v1/events`). It is still
+  strictly opt-in: the first interactive run asks `(y/N)` with No as the default; CI and
+  non-TTY runs never prompt and never send unless `TABSMITH_TELEMETRY=1` is set;
+  `TABSMITH_TELEMETRY=0` always disables it; `TABSMITH_TELEMETRY_URL=""` makes it inert.
+  The payload is unchanged (no paths, code, manifest contents or PII). Tests never reach
+  the real endpoint.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

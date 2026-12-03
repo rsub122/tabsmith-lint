@@ -7,17 +7,19 @@ import { request as httpsRequest } from "node:https";
 
 // Opt-in, anonymous usage stats. Design rules (documented in the README):
 //   - OFF unless the user says yes. The default answer is No.
-//   - INERT unless an endpoint is configured. This release ships with no
-//     endpoint, so out of the box it makes no network requests at all and
-//     never prompts.
+//   - INERT unless an endpoint is configured. Since v0.8.0 a built-in endpoint
+//     exists, but nothing is sent until the user opts in (default answer: No);
+//     CI and non-TTY runs never prompt and never send unless
+//     TABSMITH_TELEMETRY=1 is set explicitly. TABSMITH_TELEMETRY_URL="" makes
+//     it inert again.
 //   - Never sends file names, paths, code, manifest contents, usernames or
 //     emails. The whole payload is built in buildPayload() below.
 //   - Fire-and-forget: short timeout, errors are swallowed, it never changes
 //     the exit code or the output of a lint run.
 
-/** Built-in endpoint. Empty = inert. A future release may set this once a
- *  backend exists; TABSMITH_TELEMETRY_URL or config.json "endpoint" override it. */
-export const DEFAULT_ENDPOINT = "";
+/** Built-in endpoint (a Cloudflare Worker + D1). Empty would mean inert.
+ *  TABSMITH_TELEMETRY_URL or config.json "endpoint" override it. */
+export const DEFAULT_ENDPOINT = "https://tabsmith-lint-telemetry.tabsmith-lint.workers.dev/v1/events";
 export const PING_TIMEOUT_MS = 1500;
 export const PROMPT_TEXT = "Send anonymous usage stats to help improve tabsmith-lint? (y/N) ";
 
