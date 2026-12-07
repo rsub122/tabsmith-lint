@@ -37,6 +37,7 @@ npx tabsmith-lint ./my-extension --min-severity reject
 npx tabsmith-lint ./my-extension --ignore PERM001,PKG001   # drop findings from these rules
 npx tabsmith-lint ./my-extension --fail-on reject          # only reject-level findings fail the build
 npx tabsmith-lint ./my-extension.zip       # lint exactly what you upload (.zip or .crx)
+npx tabsmith-lint ./my-extension --format sarif > tabsmith.sarif   # SARIF 2.1.0 for code scanning
 ```
 
 Exit codes: `0` pass · `1` needs fixes · `2` high rejection risk · `3` tool error.
@@ -46,6 +47,53 @@ to No; never in CI or non-interactive runs). See [Telemetry](#telemetry-opt-in-o
 for exactly what is sent.
 
 No install needed — `npx` runs the latest published version. Or install it: `npm i -g tabsmith-lint`.
+
+## CI: SARIF and GitHub code scanning
+
+`--format sarif` writes a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+log with one run: `tool.driver` is `tabsmith-lint` with its version, `rules` lists every
+rule (ID, short description, and a link to its row in the [rule table](#rules)), and each
+finding becomes a result whose level follows its severity (`reject` → `error`, `fix` →
+`warning`, `info` → `note`). File paths are relative to the current directory with forward
+slashes (run it from the repository root and GitHub maps them to your files); they are
+never absolute local paths. For a `.zip`/`.crx`, or a directory outside the current
+directory, paths are relative to the extension root (`uriBaseId: EXTENSION_ROOT`).
+`--ignore`, `--min-severity` and `--fail-on` work exactly as with the other formats.
+
+Upload to GitHub code scanning (the upload step runs even when the lint fails the job):
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+steps:
+  - uses: actions/checkout@v4
+  - run: npx --yes tabsmith-lint@0.9.0 ./extension --format sarif > tabsmith.sarif
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always()
+    with:
+      sarif_file: tabsmith.sarif
+      category: tabsmith-lint
+```
+
+Or use the composite action in this repository (inputs: `path`, `format`, `fail-on`,
+`output`, `version`; it runs `npx tabsmith-lint@<version>` with telemetry off):
+
+```yaml
+  - uses: rsub122/tabsmith-lint@v0.9.0
+    with:
+      path: ./extension
+      format: sarif
+      output: tabsmith.sarif
+      fail-on: reject
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always()
+    with:
+      sarif_file: tabsmith.sarif
+```
+
+Put either step in front of your Chrome Web Store upload action so a likely rejection
+stops the release before it is submitted.
 
 ## Develop
 
@@ -158,13 +206,38 @@ CRX downloads all gave the same verdict and the same non-PKG findings as the unp
 directory (a 7th release zip, uBlock's, nests `manifest.json` in a folder and is
 correctly refused). The only PKG001 hits were real test folders (`info`).
 
-Firefox/Edge, SARIF, and a GitHub Action are on the roadmap.
+Firefox/Edge support is on the roadmap. SARIF output and a GitHub Action shipped in v0.9.0 (see [CI](#ci-sarif-and-github-code-scanning)).
 
 Two rules are intentionally conservative in v0.1 (trust is the product): **PERM001**
 (unused permission) and **MV3002** (string execution: `eval`/`new Function`) both ship
 at `fix` severity, not `reject` — a static linter can't always tell a real problem from
 a sandboxed or unreachable one, so they surface for you to verify rather than condemn.
 Each is gated behind a single severity constant for later promotion.
+
+## Rules
+
+Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
+
+| Rule | What it flags |
+|---|---|
+| <a id="rule-func001"></a>FUNC001 | A file referenced by manifest.json is missing or points outside the package. |
+| <a id="rule-func002"></a>FUNC002 | A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems). |
+| <a id="rule-mv3001"></a>MV3001 | Remotely hosted code is loaded (remote `<script src>`, import, importScripts, injected script, or chrome.scripting files). |
+| <a id="rule-mv3002"></a>MV3002 | Strings are executed as code (eval, new Function, string timers). |
+| <a id="rule-mv3003"></a>MV3003 | The manifest is Manifest V2, which the Chrome Web Store no longer accepts. |
+| <a id="rule-mv3004"></a>MV3004 | The extension_pages content security policy is looser than Manifest V3 allows, or not in the MV3 object form. |
+| <a id="rule-mv3005"></a>MV3005 | Bundled code could load a remote script (computed script src built on a remote prefix, or a remote .js URL). |
+| <a id="rule-obf001"></a>OBF001 | Obfuscated code (javascript-obfuscator output, packers, eval of decoded strings); minification is fine. |
+| <a id="rule-parse"></a>PARSE | A script could not be parsed, so its API usage was not analyzed. |
+| <a id="rule-perm001"></a>PERM001 | A declared permission appears unused by the extension's code. |
+| <a id="rule-perm002"></a>PERM002 | A chrome.* / browser.* API is used without the permission it requires. |
+| <a id="rule-perm003"></a>PERM003 | "activeTab" is redundant with broad host permissions. |
+| <a id="rule-perm004"></a>PERM004 | "tabs" is redundant with broad host permissions. |
+| <a id="rule-perm005"></a>PERM005 | Broad host access (`<all_urls>`, `*://*/*`) is requested. |
+| <a id="rule-pkg001"></a>PKG001 | The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths). |
+| <a id="rule-pkg002"></a>PKG002 | manifest.json sets "key", a development-only field. |
+| <a id="rule-pkg003"></a>PKG003 | The package exceeds, or is close to, the Chrome Web Store 2 GB limit. |
+| <a id="rule-sec001"></a>SEC001 | A declarativeNetRequest rule removes or overrides sites' security headers (CSP, X-Frame-Options, COOP/COEP/CORP, HSTS). |
 
 ## Telemetry (opt-in, off by default)
 

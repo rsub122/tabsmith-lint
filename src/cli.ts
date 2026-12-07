@@ -9,6 +9,7 @@ import { KNOWN_RULE_IDS } from "./rules/ids.js";
 import { verdictExitCode } from "./engine/verdict.js";
 import { renderHuman } from "./reporters/human.js";
 import { renderJson } from "./reporters/json.js";
+import { renderSarif } from "./reporters/sarif.js";
 import { afterRun, isCI, resolveEndpoint, saveChoice, tabsmithHome, type Env, type TelemetryChoice, type TelemetryContext } from "./telemetry/index.js";
 
 export interface CliResult {
@@ -33,7 +34,7 @@ function defaultContext(): RunContext {
 }
 
 const USAGE =
-  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json] [--browser chrome] [--min-severity reject|fix|info] [--ignore RULE[,RULE...]] [--fail-on reject|fix|none] [--telemetry on|off]";
+  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json|sarif] [--browser chrome] [--min-severity reject|fix|info] [--ignore RULE[,RULE...]] [--fail-on reject|fix|none] [--telemetry on|off]";
 
 function version(): string {
   try {
@@ -64,7 +65,9 @@ flags likely Chrome Web Store rejection risks before you submit:
 ${USAGE}
 
 Options:
-  --format human|json              output format (default: human)
+  --format human|json|sarif        output format (default: human). sarif = SARIF 2.1.0
+                                   for GitHub code scanning; file paths are relative
+                                   to the current directory
   --browser chrome                 target browser (only chrome is supported for now)
   --min-severity reject|fix|info   minimum severity to report (default: info)
   --ignore RULE[,RULE...]          drop findings from these rule IDs (e.g. PERM001,PKG001);
@@ -121,7 +124,7 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
 
   if (!dir) return { exitCode: 3, stderr: `No extension directory or .zip/.crx provided.\n${USAGE}` };
   if (browser !== "chrome") return { exitCode: 3, stderr: `Only --browser chrome is currently supported (got "${browser}").` };
-  if (!["human", "json"].includes(format)) return { exitCode: 3, stderr: `Invalid --format "${format}" (expected human|json).` };
+  if (!["human", "json", "sarif"].includes(format)) return { exitCode: 3, stderr: `Invalid --format "${format}" (expected human|json|sarif).` };
   if (!["reject", "fix", "info"].includes(minSeverity)) return { exitCode: 3, stderr: `Invalid --min-severity "${minSeverity}" (expected reject|fix|info).` };
 
   if (!["reject", "fix", "none"].includes(failOn)) return { exitCode: 3, stderr: `Invalid --fail-on "${failOn}" (expected reject|fix|none).` };
@@ -136,8 +139,8 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
     return { exitCode: 3, stderr: `error: ${msg}` };
   }
 
-  let stdout = format === "json" ? renderJson(report) : renderHuman(report, minSeverity);
-  // One unobtrusive line for humans at a terminal; never in JSON, CI or piped output.
+  let stdout = format === "json" ? renderJson(report) : format === "sarif" ? renderSarif(report) : renderHuman(report, minSeverity);
+  // One unobtrusive line for humans at a terminal; never in JSON/SARIF, CI or piped output.
   if (format === "human" && ctx.interactive && !isCI(ctx.env)) stdout += `\n\n${STAR_LINE}`;
   let exitCode = verdictExitCode(report.browsers.chrome.verdict);
   if (failOn === "none") exitCode = 0;

@@ -1,0 +1,48 @@
+name: tabsmith-lint
+description: Lint a Manifest V3 Chrome extension for likely Chrome Web Store rejection risks before you upload it.
+author: rsub122
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  path:
+    description: Extension directory, .zip or .crx to lint (relative to the workspace).
+    required: false
+    default: "."
+  format:
+    description: Output format, human, json or sarif.
+    required: false
+    default: human
+  fail-on:
+    description: Lowest verdict that fails the step, reject, fix or none.
+    required: false
+    default: fix
+  output:
+    description: Optional file to write the report to (e.g. tabsmith.sarif). Empty prints to the log.
+    required: false
+    default: ""
+  version:
+    description: tabsmith-lint version to run from npm.
+    required: false
+    default: "0.9.0"
+runs:
+  using: composite
+  steps:
+    - name: Run tabsmith-lint
+      shell: bash
+      # Inputs go through env, never interpolated into the script, so a crafted
+      # path cannot inject shell commands.
+      env:
+        TABSMITH_PATH: ${{ inputs.path }}
+        TABSMITH_FORMAT: ${{ inputs.format }}
+        TABSMITH_FAIL_ON: ${{ inputs.fail-on }}
+        TABSMITH_OUTPUT: ${{ inputs.output }}
+        TABSMITH_VERSION: ${{ inputs.version }}
+        TABSMITH_TELEMETRY: "0"
+      run: |
+        args=("$TABSMITH_PATH" --format "$TABSMITH_FORMAT" --fail-on "$TABSMITH_FAIL_ON")
+        if [ -n "$TABSMITH_OUTPUT" ]; then
+          npx --yes "tabsmith-lint@$TABSMITH_VERSION" "${args[@]}" > "$TABSMITH_OUTPUT"
+        else
+          npx --yes "tabsmith-lint@$TABSMITH_VERSION" "${args[@]}"
+        fi

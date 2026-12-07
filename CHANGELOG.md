@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-07
+
+### Added
+- `--format sarif` writes a SARIF 2.1.0 log for GitHub code scanning and other SARIF
+  viewers: one run, `tool.driver` `tabsmith-lint` with its version, a `rules` array built
+  from the rule registry (ID, name, short description, `helpUri` to the README rule
+  table), and one result per finding with `ruleId`, a level mapped from severity
+  (`reject` → `error`, `fix` → `warning`, `info` → `note`), the message and fix hint, and a
+  physical location. Paths are relative to the current directory with forward slashes
+  (`%SRCROOT%`); for archives or directories outside it they are relative to the
+  extension root (`EXTENSION_ROOT`). Absolute local paths are never emitted. `--ignore`,
+  `--min-severity` and `--fail-on` behave exactly as for the other formats.
+- `action.yml`: a composite GitHub Action (`uses: rsub122/tabsmith-lint@v0.9.0`) that runs
+  `npx tabsmith-lint@<version>` with inputs `path`, `format`, `fail-on`, `output` and
+  `version`. Inputs are passed through the environment (no script injection) and
+  telemetry is off.
+- README: a CI section with a `github/codeql-action/upload-sarif` example, and a
+  rule table listing every rule ID.
+
+### Changed
+- `CHANGELOG.md` now ships in the npm package.
+- The built-CLI "no endpoint" telemetry test is renamed for the built-in default endpoint
+  and now sets `TABSMITH_TELEMETRY_URL=""` so it is fully inert.
+- Dev dependency `yaml` (tests only, to parse `action.yml`).
+
 ## [0.8.0] - 2026-12-03
 
 ### Added

@@ -10,3 +10,36 @@ export const KNOWN_RULE_IDS: readonly string[] = [
   "PKG001", "PKG002", "PKG003",
   "SEC001",
 ];
+
+export interface RuleInfo {
+  /** short PascalCase name (SARIF reportingDescriptor.name) */
+  name: string;
+  /** one-line description of what the rule flags */
+  shortDescription: string;
+  /** Chrome Web Store violation family, when the rule maps to one */
+  chromeViolation?: string;
+}
+
+/** Rule registry metadata for machine-readable output (SARIF `tool.driver.rules`).
+ *  test/sarif.test.ts checks it has exactly the KNOWN_RULE_IDS and that the README
+ *  carries a `rule-<id>` anchor for each, which is what helpUri points at. */
+export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
+  FUNC001: { name: "MissingManifestFile", shortDescription: "A file referenced by manifest.json is missing or points outside the package.", chromeViolation: "Yellow Magnesium" },
+  FUNC002: { name: "CaseMismatch", shortDescription: "A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems).", chromeViolation: "Yellow Magnesium" },
+  MV3001: { name: "RemotelyHostedCode", shortDescription: "Remotely hosted code is loaded (remote <script src>, import, importScripts, injected script, or chrome.scripting files).", chromeViolation: "Blue Argon" },
+  MV3002: { name: "StringExecution", shortDescription: "Strings are executed as code (eval, new Function, string timers).", chromeViolation: "Blue Argon" },
+  MV3003: { name: "ManifestV2", shortDescription: "The manifest is Manifest V2, which the Chrome Web Store no longer accepts." },
+  MV3004: { name: "ForbiddenCsp", shortDescription: "The extension_pages content security policy is looser than Manifest V3 allows, or not in the MV3 object form.", chromeViolation: "Blue Argon" },
+  MV3005: { name: "LatentRemoteLoader", shortDescription: "Bundled code could load a remote script (computed script src built on a remote prefix, or a remote .js URL).", chromeViolation: "Blue Argon" },
+  OBF001: { name: "ObfuscatedCode", shortDescription: "Obfuscated code (javascript-obfuscator output, packers, eval of decoded strings); minification is fine.", chromeViolation: "Red Titanium" },
+  PARSE: { name: "ParseError", shortDescription: "A script could not be parsed, so its API usage was not analyzed." },
+  PERM001: { name: "UnusedPermission", shortDescription: "A declared permission appears unused by the extension's code.", chromeViolation: "Purple Potassium" },
+  PERM002: { name: "MissingPermission", shortDescription: "A chrome.* / browser.* API is used without the permission it requires." },
+  PERM003: { name: "RedundantActiveTab", shortDescription: "\"activeTab\" is redundant with broad host permissions.", chromeViolation: "Purple Potassium" },
+  PERM004: { name: "RedundantTabs", shortDescription: "\"tabs\" is redundant with broad host permissions.", chromeViolation: "Purple Potassium" },
+  PERM005: { name: "BroadHostAccess", shortDescription: "Broad host access (<all_urls>, *://*/*) is requested.", chromeViolation: "Purple Potassium" },
+  PKG001: { name: "FilesThatShouldNotShip", shortDescription: "The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths)." },
+  PKG002: { name: "ManifestKey", shortDescription: "manifest.json sets \"key\", a development-only field." },
+  PKG003: { name: "PackageSizeLimit", shortDescription: "The package exceeds, or is close to, the Chrome Web Store 2 GB limit." },
+  SEC001: { name: "DnrStripsSecurityHeaders", shortDescription: "A declarativeNetRequest rule removes or overrides sites' security headers (CSP, X-Frame-Options, COOP/COEP/CORP, HSTS)." },
+};

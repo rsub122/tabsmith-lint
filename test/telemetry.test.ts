@@ -345,8 +345,9 @@ function runBin(args: string[], childEnv: Env): Promise<{ code: number | null; s
 }
 
 describe.skipIf(!existsSync(CLI))("built CLI (dist/cli.js)", () => {
-  it("no endpoint: same output and exit code, no files in TABSMITH_HOME, no requests", async () => {
-    const r = await runBin([fixtureDir("unused-storage")], { TABSMITH_HOME: home });
+  // A default endpoint is built in (v0.8.0+); TABSMITH_TELEMETRY_URL="" overrides it so this run is fully inert.
+  it("built-in endpoint disabled via TABSMITH_TELEMETRY_URL=\"\": same output and exit code, no files in TABSMITH_HOME, no requests", async () => {
+    const r = await runBin([fixtureDir("unused-storage")], { TABSMITH_HOME: home, TABSMITH_TELEMETRY_URL: "" });
     expect(r.code).toBe(1);
     expect(r.stderr).toBe("");
     expect(r.stdout).toMatch(/PERM001/);

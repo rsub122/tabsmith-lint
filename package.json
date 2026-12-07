@@ -1,13 +1,14 @@
 {
   "name": "tabsmith-lint",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Pre-submission compliance linter for Manifest V3 Chrome extensions: flags likely Chrome Web Store rejection risks (unused/excessive permissions, MV3 violations, broken packaging) before you submit.",
   "type": "module",
   "bin": {
     "tabsmith-lint": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "keywords": [
     "chrome-extension",
@@ -56,6 +57,7 @@
   "devDependencies": {
     "@types/node": "^20.12.0",
     "typescript": "^5.4.0",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "yaml": "^2.9.1"
   }
 }

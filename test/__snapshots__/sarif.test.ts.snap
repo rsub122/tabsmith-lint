@@ -1,0 +1,318 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "columnKind": "utf16CodeUnits",
+      "properties": {
+        "manifestVersion": 3,
+        "verdict": "high_rejection_risk",
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fixtures/remote-script/popup.html",
+                  "uriBaseId": "%SRCROOT%",
+                },
+                "region": {
+                  "startLine": 2,
+                },
+              },
+            },
+          ],
+          "message": {
+            "text": "Remotely hosted code referenced. <script src="https://example.com/app.js"> loads code from a remote URL, which Manifest V3 forbids. Fix: Bundle the script inside the extension package instead of loading it remotely.",
+          },
+          "properties": {
+            "chromeViolationId": "Blue Argon",
+            "confidence": "high",
+            "severity": "reject",
+          },
+          "ruleId": "MV3001",
+          "ruleIndex": 2,
+        },
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/rsub122/tabsmith-lint",
+          "name": "tabsmith-lint",
+          "rules": [
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-func001",
+              "id": "FUNC001",
+              "name": "MissingManifestFile",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Yellow Magnesium",
+                ],
+              },
+              "shortDescription": {
+                "text": "A file referenced by manifest.json is missing or points outside the package.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-func002",
+              "id": "FUNC002",
+              "name": "CaseMismatch",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Yellow Magnesium",
+                ],
+              },
+              "shortDescription": {
+                "text": "A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-mv3001",
+              "id": "MV3001",
+              "name": "RemotelyHostedCode",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Blue Argon",
+                ],
+              },
+              "shortDescription": {
+                "text": "Remotely hosted code is loaded (remote <script src>, import, importScripts, injected script, or chrome.scripting files).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-mv3002",
+              "id": "MV3002",
+              "name": "StringExecution",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Blue Argon",
+                ],
+              },
+              "shortDescription": {
+                "text": "Strings are executed as code (eval, new Function, string timers).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-mv3003",
+              "id": "MV3003",
+              "name": "ManifestV2",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The manifest is Manifest V2, which the Chrome Web Store no longer accepts.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-mv3004",
+              "id": "MV3004",
+              "name": "ForbiddenCsp",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Blue Argon",
+                ],
+              },
+              "shortDescription": {
+                "text": "The extension_pages content security policy is looser than Manifest V3 allows, or not in the MV3 object form.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-mv3005",
+              "id": "MV3005",
+              "name": "LatentRemoteLoader",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Blue Argon",
+                ],
+              },
+              "shortDescription": {
+                "text": "Bundled code could load a remote script (computed script src built on a remote prefix, or a remote .js URL).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-obf001",
+              "id": "OBF001",
+              "name": "ObfuscatedCode",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Red Titanium",
+                ],
+              },
+              "shortDescription": {
+                "text": "Obfuscated code (javascript-obfuscator output, packers, eval of decoded strings); minification is fine.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-parse",
+              "id": "PARSE",
+              "name": "ParseError",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "A script could not be parsed, so its API usage was not analyzed.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-perm001",
+              "id": "PERM001",
+              "name": "UnusedPermission",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Purple Potassium",
+                ],
+              },
+              "shortDescription": {
+                "text": "A declared permission appears unused by the extension's code.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-perm002",
+              "id": "PERM002",
+              "name": "MissingPermission",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "A chrome.* / browser.* API is used without the permission it requires.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-perm003",
+              "id": "PERM003",
+              "name": "RedundantActiveTab",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Purple Potassium",
+                ],
+              },
+              "shortDescription": {
+                "text": ""activeTab" is redundant with broad host permissions.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-perm004",
+              "id": "PERM004",
+              "name": "RedundantTabs",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Purple Potassium",
+                ],
+              },
+              "shortDescription": {
+                "text": ""tabs" is redundant with broad host permissions.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-perm005",
+              "id": "PERM005",
+              "name": "BroadHostAccess",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Purple Potassium",
+                ],
+              },
+              "shortDescription": {
+                "text": "Broad host access (<all_urls>, *://*/*) is requested.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-pkg001",
+              "id": "PKG001",
+              "name": "FilesThatShouldNotShip",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-pkg002",
+              "id": "PKG002",
+              "name": "ManifestKey",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "manifest.json sets "key", a development-only field.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-pkg003",
+              "id": "PKG003",
+              "name": "PackageSizeLimit",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The package exceeds, or is close to, the Chrome Web Store 2 GB limit.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-sec001",
+              "id": "SEC001",
+              "name": "DnrStripsSecurityHeaders",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "A declarativeNetRequest rule removes or overrides sites' security headers (CSP, X-Frame-Options, COOP/COEP/CORP, HSTS).",
+              },
+            },
+          ],
+          "semanticVersion": "0.0.0-test",
+          "version": "0.0.0-test",
+        },
+      },
+    },
+  ],
+  "version": "2.1.0",
+}
+`;
