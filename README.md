@@ -28,6 +28,9 @@ Chrome reviewers flag:
 | Yellow Magnesium | Functionality / broken packaging | FUNC001, FUNC002 |
 | Red Titanium | Obfuscated code (minification is fine) | OBF001 |
 | Harmful / unexpected behavior | DNR rules that strip sites' security headers | SEC001 |
+| Misleading or unexpected behavior | DNR rules that redirect top-level page loads to a different site | DNR001 |
+| Yellow Argon | Keyword spam: `Tags:`/`Keywords:` blocks or lists of 3+ product names in the name, description or listing | META004 |
+| Listing metadata | Manifest `name` over 75 / `description` over 132 characters | META002 |
 | Upload / package hygiene | Secrets, `.git`, `node_modules` etc. in the zip; 2 GB limit; leftover `"key"` | PKG001, PKG003, PKG002 |
 
 ```bash
@@ -38,6 +41,7 @@ npx tabsmith-lint ./my-extension --ignore PERM001,PKG001   # drop findings from 
 npx tabsmith-lint ./my-extension --fail-on reject          # only reject-level findings fail the build
 npx tabsmith-lint ./my-extension.zip       # lint exactly what you upload (.zip or .crx)
 npx tabsmith-lint ./my-extension --format sarif > tabsmith.sarif   # SARIF 2.1.0 for code scanning
+npx tabsmith-lint ./my-extension --listing store-description.md     # also check the store listing text for keyword spam
 ```
 
 Exit codes: `0` pass · `1` needs fixes · `2` high rejection risk · `3` tool error.
@@ -77,7 +81,8 @@ steps:
 ```
 
 Or use the composite action in this repository (inputs: `path`, `format`, `fail-on`,
-`output`, `version`; it runs `npx tabsmith-lint@<version>` with telemetry off):
+`output`, `version`, and from v0.10.0 `listing`; it runs `npx tabsmith-lint@<version>`
+with telemetry off):
 
 ```yaml
   - uses: rsub122/tabsmith-lint@v0.9.0
@@ -140,8 +145,8 @@ exists, leave the severity at `fix`.
 
 ## Status
 
-Chrome-only, directory or `.zip`/`.crx` input, 17 rules (PERM001-005, MV3001-005, FUNC001-002,
-SEC001, OBF001, PKG001-003).
+Chrome-only, directory or `.zip`/`.crx` input, 20 rules (PERM001-005, MV3001-005, FUNC001-002,
+SEC001, DNR001, OBF001, PKG001-003, META002, META004).
 
 MV3001 (remotely hosted code, `reject`) covers HTML `<script src="https://…">`, remote
 `import`/`import()`, remote `importScripts()`, a remote `src` set on a
@@ -169,6 +174,32 @@ that `remove`/`set` `Content-Security-Policy`(-Report-Only), `X-Frame-Options`,
 `Cross-Origin-Opener/Embedder/Resource-Policy` or `Strict-Transport-Security`. It is
 `fix` when the condition isn't scoped to specific domains and the extension has broad
 host access, otherwise `info`.
+
+DNR001 (top-level redirect to another site) uses the same rule reader and flags
+`redirect` rules that cover `main_frame` (explicit `resourceTypes`, or
+`excludedResourceTypes` that leave it in; Chrome's default never matches top-level loads)
+and send the page to a different site: `redirect.url`, `transform.host`, or a literal host
+in `regexSubstitution`, compared by registrable domain with the matched `requestDomains`,
+anchored `urlFilter` or `regexFilter` domain. Same-site rewrites (https, `www.`,
+subdomains, paths) and `extensionPath` redirects are not flagged. It is `fix`, or `info`
+when the target site is named in the manifest name/description or the `--listing` text.
+Runtime rules added with priority 1000 or more get an extra note, since that is the
+publicly reported abuse pattern (Misleading or Unexpected Behavior). Measured: 0 findings
+on the Google samples and the 7 release extensions (the samples' same-site `url-redirect`
+rule is correctly left alone).
+
+META002 (listing length) flags a manifest `name` over 75 or `description` over 132
+characters (counted as characters, not bytes), at `fix`. `__MSG_key__` values are resolved
+from `_locales`; the default locale is `fix`, other locales are `info`, because published
+extensions in the corpus (SponsorBlock, Stylus, Dark Reader) ship translated descriptions
+over 132 characters. META004 (keyword spam, Yellow Argon) checks the name, the description
+(default locale) and the store listing's detailed description if you pass it with
+`--listing <file>`: a `Tags:`/`Keywords:` line, or 3+ distinct third-party product names
+from a curated list (case-sensitive; Google and Microsoft products count once each;
+browsers and ambiguous words like Zoom or Edge are not counted; brands in your own
+extension name are not counted in its description) is `fix`. A bare run of 6+ short
+comma-separated terms is `info`. Measured on the corpus manifests: META004 0 findings,
+META002 `fix` only on one archived MV2 sample with an 86-character name.
 
 OBF001 (obfuscated code, Red Titanium, `fix`) looks for fingerprints that minifiers
 never produce: `_0x`-style hexadecimal identifiers in quantity, javascript-obfuscator's
@@ -220,8 +251,11 @@ Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 
 | Rule | What it flags |
 |---|---|
+| <a id="rule-dnr001"></a>DNR001 | A declarativeNetRequest rule redirects top-level page loads (`main_frame`) to a different site. |
 | <a id="rule-func001"></a>FUNC001 | A file referenced by manifest.json is missing or points outside the package. |
 | <a id="rule-func002"></a>FUNC002 | A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems). |
+| <a id="rule-meta002"></a>META002 | The manifest name is longer than 75 characters or the description longer than 132 (literal or default locale; other locales as info). |
+| <a id="rule-meta004"></a>META004 | The name, description or `--listing` text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam, Yellow Argon). |
 | <a id="rule-mv3001"></a>MV3001 | Remotely hosted code is loaded (remote `<script src>`, import, importScripts, injected script, or chrome.scripting files). |
 | <a id="rule-mv3002"></a>MV3002 | Strings are executed as code (eval, new Function, string timers). |
 | <a id="rule-mv3003"></a>MV3003 | The manifest is Manifest V2, which the Chrome Web Store no longer accepts. |

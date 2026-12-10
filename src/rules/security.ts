@@ -32,16 +32,18 @@ const BROAD_HOST_RE = /^(<all_urls>|\*:\/\/\*\/\*|https?:\/\/\*\/\*|\*:\/\/\*\/|
 const DOMAIN_ANCHORED_RE = /^(\|\||\|https?:\/\/|https?:\/\/|\*:\/\/)(?!\*)[a-z0-9-]+(\.[a-z0-9-]+)+/i;
 const REGEX_DOMAIN_RE = /[a-z0-9-]+\\\.[a-z]{2,}/i;
 
-interface RuleSource {
+export interface RuleSource {
   file: string;
   rules: unknown;
   /** text to search for line numbers (JSON file or script source) */
   text: string;
   baseLine?: number;
   note?: string;
+  /** true for rules added at runtime (updateDynamicRules/updateSessionRules) */
+  dynamic?: boolean;
 }
 
-function strArr(v: unknown): string[] {
+export function strArr(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
@@ -104,7 +106,7 @@ function judge(model: ExtensionModel, src: RuleSource, broadHosts: boolean): Fin
   return out;
 }
 
-function findIdLine(text: string, id: unknown): number | undefined {
+export function findIdLine(text: string, id: unknown): number | undefined {
   const re = new RegExp(`"id"\\s*:\\s*${String(id).replace(/[^\w]/g, "")}\\b`);
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) if (re.test(lines[i])) return i + 1;
@@ -146,19 +148,19 @@ function staticValue(node: any): unknown {
 
 const DYNAMIC_METHODS = new Set(["updateDynamicRules", "updateSessionRules"]);
 
-export function sec001(model: ExtensionModel): Finding[] {
-  const broadHosts = hasBroadHostAccess(model);
-  const findings: Finding[] = [];
-
+/** Every DNR rule list tabsmith can read statically: the package's static rulesets
+ *  and literal `addRules` passed to updateDynamicRules/updateSessionRules. Shared by
+ *  SEC001 and DNR001. */
+export function collectDnrRuleSources(model: ExtensionModel): RuleSource[] {
+  const sources: RuleSource[] = [];
   for (const rs of model.dnrRulesets) {
-    findings.push(...judge(model, {
+    sources.push({
       file: rs.relPath,
       rules: rs.rules,
       text: rs.content,
       note: rs.enabled ? "" : ` (Ruleset "${rs.id ?? rs.relPath}" is disabled by default but can be enabled at runtime.)`,
-    }, broadHosts));
+    });
   }
-
   for (const script of model.scriptFiles) {
     if (!script.ast) continue;
     walk(script.ast, (node) => {
@@ -168,16 +170,22 @@ export function sec001(model: ExtensionModel): Finding[] {
       if (c.property?.type !== "Identifier" || !DYNAMIC_METHODS.has(c.property.name)) return;
       const opts = staticValue(node.arguments?.[0]) as any;
       if (!opts || typeof opts !== "object") return;
-      findings.push(...judge(model, {
+      sources.push({
         file: script.relPath,
         rules: opts.addRules,
         text: script.content,
         baseLine: node.loc?.start.line,
         note: ` (Added at runtime via ${c.property.name}().)`,
-      }, broadHosts));
+        dynamic: true,
+      });
     });
   }
-  return findings;
+  return sources;
+}
+
+export function sec001(model: ExtensionModel): Finding[] {
+  const broadHosts = hasBroadHostAccess(model);
+  return collectDnrRuleSources(model).flatMap((src) => judge(model, src, broadHosts));
 }
 
 export const securityRules = [sec001];

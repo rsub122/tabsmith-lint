@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { Severity } from "./engine/model.js";
 import { analyzeInput } from "./engine/analyze.js";
 import { ManifestError } from "./engine/manifest.js";
@@ -20,6 +20,9 @@ export interface CliResult {
   ruleIds?: string[];
 }
 
+/** Generous cap for a --listing file (a store description is a few KB at most). */
+const LISTING_MAX_BYTES = 256 * 1024;
+
 export const REPO_URL = "https://github.com/rsub122/tabsmith-lint";
 export const STAR_LINE = `Using tabsmith-lint? Star the repo or tell us at ${REPO_URL}/issues`;
 
@@ -34,7 +37,7 @@ function defaultContext(): RunContext {
 }
 
 const USAGE =
-  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json|sarif] [--browser chrome] [--min-severity reject|fix|info] [--ignore RULE[,RULE...]] [--fail-on reject|fix|none] [--telemetry on|off]";
+  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json|sarif] [--browser chrome] [--min-severity reject|fix|info] [--ignore RULE[,RULE...]] [--fail-on reject|fix|none] [--listing FILE] [--telemetry on|off]";
 
 function version(): string {
   try {
@@ -55,6 +58,10 @@ flags likely Chrome Web Store rejection risks before you submit:
     import, importScripts, chrome.scripting remote files), latent remote-code loaders
     in bundled code, string execution, forbidden extension-page CSP, Manifest V2
   - declarativeNetRequest rules that strip security headers (CSP, X-Frame-Options, ...)
+    or redirect top-level page loads to a different site
+  - listing metadata: name > 75 / description > 132 characters (any locale), and
+    keyword spam ("Yellow Argon": Tags:/Keywords: blocks, lists of 3+ product names)
+    in the name, description, and the store listing text given with --listing
   - obfuscated code ("Red Titanium": javascript-obfuscator output, packers, eval of
     decoded strings), naming the bundled package it comes from; minified code is fine
   - broken packaging: missing or wrong-case file references
@@ -77,6 +84,8 @@ Options:
                                    (default: fix). "reject" exits 0 when only fix/info
                                    findings remain; "none" always exits 0 unless the tool
                                    itself errors (exit 3). Output still shows every finding
+  --listing FILE                   also check your store listing's detailed description
+                                   (a plain-text or Markdown file) for keyword spam
   --telemetry on|off               save your choice for opt-in anonymous usage stats
                                    (off by default; TABSMITH_TELEMETRY=0 always disables;
                                    see the README for exactly what is sent)
@@ -95,6 +104,7 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
   let minSeverity: Severity = "info";
   const ignore: string[] = [];
   let failOn = "fix";
+  let listingPath: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -103,6 +113,7 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
     else if (arg === "--min-severity") minSeverity = argv[++i] as Severity;
     else if (arg === "--ignore") ignore.push(...(argv[++i] ?? "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean));
     else if (arg === "--fail-on") failOn = argv[++i] ?? "";
+    else if (arg === "--listing") listingPath = argv[++i] ?? "";
     else if (arg === "--telemetry") telemetry = argv[++i] ?? "";
     else if (arg === "-h" || arg === "--help") return { exitCode: 0, stdout: helpText() };
     else if (arg === "-v" || arg === "--version") return { exitCode: 0, stdout: version() };
@@ -131,9 +142,20 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
   const unknown = ignore.filter((id) => !KNOWN_RULE_IDS.includes(id));
   if (unknown.length) return { exitCode: 3, stderr: `Unknown rule ID in --ignore: ${unknown.join(", ")}. Known IDs: ${KNOWN_RULE_IDS.join(", ")}.` };
 
+  let listing: { name: string; text: string } | undefined;
+  if (listingPath !== undefined) {
+    try {
+      if (!listingPath || !statSync(listingPath).isFile()) throw new Error("not a file");
+      if (statSync(listingPath).size > LISTING_MAX_BYTES) return { exitCode: 3, stderr: `--listing file is larger than ${LISTING_MAX_BYTES / 1024} KB: ${listingPath}` };
+      listing = { name: basename(listingPath), text: readFileSync(listingPath, "utf8").replace(/^\uFEFF/, "") };
+    } catch {
+      return { exitCode: 3, stderr: `Cannot read --listing file: ${listingPath || "(missing value)"}` };
+    }
+  }
+
   let report;
   try {
-    report = analyzeInput(dir, { version: version(), minSeverity, ignore });
+    report = analyzeInput(dir, { version: version(), minSeverity, ignore, ...(listing ? { listing } : {}) });
   } catch (e) {
     const msg = e instanceof ManifestError ? e.message : (e as Error).message;
     return { exitCode: 3, stderr: `error: ${msg}` };

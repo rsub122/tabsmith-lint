@@ -21,10 +21,14 @@ inputs:
     description: Optional file to write the report to (e.g. tabsmith.sarif). Empty prints to the log.
     required: false
     default: ""
+  listing:
+    description: Optional text/Markdown file with the store listing's detailed description, checked for keyword spam (--listing).
+    required: false
+    default: ""
   version:
     description: tabsmith-lint version to run from npm.
     required: false
-    default: "0.9.0"
+    default: "0.10.0"
 runs:
   using: composite
   steps:
@@ -37,10 +41,12 @@ runs:
         TABSMITH_FORMAT: ${{ inputs.format }}
         TABSMITH_FAIL_ON: ${{ inputs.fail-on }}
         TABSMITH_OUTPUT: ${{ inputs.output }}
+        TABSMITH_LISTING: ${{ inputs.listing }}
         TABSMITH_VERSION: ${{ inputs.version }}
         TABSMITH_TELEMETRY: "0"
       run: |
         args=("$TABSMITH_PATH" --format "$TABSMITH_FORMAT" --fail-on "$TABSMITH_FAIL_ON")
+        if [ -n "$TABSMITH_LISTING" ]; then args+=(--listing "$TABSMITH_LISTING"); fi
         if [ -n "$TABSMITH_OUTPUT" ]; then
           npx --yes "tabsmith-lint@$TABSMITH_VERSION" "${args[@]}" > "$TABSMITH_OUTPUT"
         else

@@ -7,11 +7,13 @@ import type {
   DnrRuleset,
   ManifestJson,
   PackageInfo,
+  LocaleMessages,
+  ListingText,
 } from "./model.js";
 import { loadManifest, ManifestError } from "./manifest.js";
 import { extractArchive, isArchivePath } from "./archive.js";
 import { discoverFiles, isScript, isHtml, isWithinRoot, refToRelPath } from "./file-discovery.js";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stripBom } from "./source-lines.js";
 import { collectManifestRefs } from "./manifest-refs.js";
@@ -29,6 +31,8 @@ export interface AnalyzeOptions {
   package?: PackageInfo;
   /** internal: path to report as inputPath (the archive, not the temp dir) */
   inputPath?: string;
+  /** store-listing text (--listing): checked by META004 and used by DNR001's disclosure check */
+  listing?: ListingText;
 }
 
 /** CLI entry point: a directory, or a .zip/.crx exactly as uploaded to the
@@ -99,6 +103,8 @@ export function analyze(rootDir: string, options: AnalyzeOptions): LintReport {
     manifestRefs: manifestRefs.all,
     runtimeRequestedPermissions: extraction.runtimeRequestedPermissions,
     dnrRulesets: loadDnrRulesets(rootDir, manifest),
+    locales: loadLocales(rootDir),
+    ...(options.listing ? { listing: options.listing } : {}),
     ...(options.package ? { package: options.package } : {}),
   };
 
@@ -177,6 +183,63 @@ function loadDnrRulesets(rootDir: string, manifest: ManifestJson): DnrRuleset[] 
     } catch {
       continue;
     }
+  }
+  return out;
+}
+
+/** Strip line (//) and block comments outside JSON strings (Chrome tolerates them in messages.json). */
+export function stripJsonComments(src: string): string {
+  let out = "";
+  let inStr = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inStr) {
+      out += c;
+      if (c === "\\") { out += src[++i] ?? ""; continue; }
+      if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; out += c; continue; }
+    if (c === "/" && src[i + 1] === "/") { while (i < src.length && src[i] !== "\n") i++; out += "\n"; continue; }
+    if (c === "/" && src[i + 1] === "*") { const end = src.indexOf("*/", i + 2); i = end < 0 ? src.length : end + 1; continue; }
+    out += c;
+  }
+  return out;
+}
+
+/** Read every _locales/<locale>/messages.json in the package. Missing or invalid
+ *  files never throw; invalid JSON yields messages: null. */
+function loadLocales(rootDir: string): LocaleMessages[] {
+  const dir = join(rootDir, "_locales");
+  const out: LocaleMessages[] = [];
+  try {
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) return out;
+    for (const locale of readdirSync(dir).sort()) {
+      const rel = `_locales/${locale}/messages.json`;
+      const abs = join(rootDir, rel);
+      try {
+        if (!existsSync(abs) || !statSync(abs).isFile()) continue;
+        const content = stripBom(readFileSync(abs, "utf8"));
+        let messages: Record<string, string> | null = null;
+        try {
+          const parsed = JSON.parse(stripJsonComments(content));
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            messages = Object.create(null) as Record<string, string>;
+            for (const [k, v] of Object.entries(parsed)) {
+              const msg = (v as any)?.message;
+              if (typeof msg === "string") messages[k.toLowerCase()] = msg;
+            }
+          }
+        } catch {
+          messages = null;
+        }
+        out.push({ locale, relPath: rel, content, messages });
+      } catch {
+        continue;
+      }
+    }
+  } catch {
+    return out;
   }
   return out;
 }

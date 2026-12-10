@@ -35,7 +35,7 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
             "severity": "reject",
           },
           "ruleId": "MV3001",
-          "ruleIndex": 2,
+          "ruleIndex": 5,
         },
       ],
       "tool": {
@@ -43,6 +43,21 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
           "informationUri": "https://github.com/rsub122/tabsmith-lint",
           "name": "tabsmith-lint",
           "rules": [
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-dnr001",
+              "id": "DNR001",
+              "name": "DnrTopLevelRedirect",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Misleading or Unexpected Behavior",
+                ],
+              },
+              "shortDescription": {
+                "text": "A declarativeNetRequest rule redirects top-level page loads (main_frame) to a different site.",
+              },
+            },
             {
               "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-func001",
               "id": "FUNC001",
@@ -71,6 +86,35 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
               },
               "shortDescription": {
                 "text": "A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-meta002",
+              "id": "META002",
+              "name": "ListingFieldTooLong",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The manifest name is longer than 75 characters or the description longer than 132 (literal or default locale; other locales as info).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-meta004",
+              "id": "META004",
+              "name": "KeywordSpam",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Yellow Argon",
+                ],
+              },
+              "shortDescription": {
+                "text": "The name, description or listing text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam).",
               },
             },
             {

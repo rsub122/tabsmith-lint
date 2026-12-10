@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-10
+
+### Added
+- **META004 keyword spam (Yellow Argon).** Checks the manifest `name`, the `description`
+  (resolved in the default locale) and, with the new `--listing <file>` option, the store
+  listing's detailed description. `fix` when the text has a `Tags:`/`Keywords:`/`Search
+  terms:` line or names 3+ distinct third-party products from a curated list
+  (case-sensitive; Google and Microsoft products count once each; browsers and ambiguous
+  words are not counted; brands in the extension's own name are not counted in its
+  description). A bare line of 6+ short comma-separated terms is `info`.
+- **META002 listing length.** Manifest `name` over 75 or `description` over 132 characters
+  is `fix` (literal value or default locale). `__MSG_key__` values are resolved from
+  `_locales/*/messages.json` (comments allowed, keys case-insensitive); other locales over
+  the limit are `info`, since published extensions ship translations over it.
+- **DNR001 top-level redirect to another site.** Static rulesets and literal
+  `updateDynamicRules`/`updateSessionRules` rules whose `redirect` covers `main_frame` and
+  sends the page to a different registrable domain (`url`, `transform.host`, literal
+  `regexSubstitution`). Same-site rewrites and `extensionPath` redirects are skipped. `fix`,
+  or `info` when the target is named in the name/description/listing; runtime rules with
+  priority >= 1000 get an extra note.
+- `--listing FILE` CLI option and a matching optional `listing` input on `action.yml`.
+
+### Changed
+- SEC001 and DNR001 share one DNR rule reader (`collectDnrRuleSources`); SEC001 behaviour
+  is unchanged.
+- 20 rules (was 17). SARIF `rules` and the README rule table include the new IDs.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added

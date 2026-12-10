@@ -255,4 +255,10 @@ describe("action.yml (composite GitHub Action)", () => {
     expect(step.run).not.toMatch(/\$\{\{/);
     expect(step.env.TABSMITH_TELEMETRY).toBe("0");
   });
+  it("has an optional listing input passed via env as --listing only when set", () => {
+    expect(action.inputs.listing.default).toBe("");
+    const step = action.runs.steps[0];
+    expect(step.env.TABSMITH_LISTING).toBe("${{ inputs.listing }}");
+    expect(step.run).toMatch(/if \[ -n "\$TABSMITH_LISTING" \]; then args\+=\(--listing "\$TABSMITH_LISTING"\); fi/);
+  });
 });

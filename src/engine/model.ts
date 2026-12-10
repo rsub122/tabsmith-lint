@@ -86,6 +86,23 @@ export interface DnrRuleset {
   rules: unknown;
 }
 
+/** One _locales/<locale>/messages.json. Keys are lower-cased (Chrome matches
+ *  __MSG_key__ case-insensitively). */
+export interface LocaleMessages {
+  locale: string;
+  relPath: string;
+  content: string;
+  /** key (lower-case) -> message, or null when the file is not valid JSON */
+  messages: Record<string, string> | null;
+}
+
+/** Store listing text supplied by the user (not part of the package). */
+export interface ListingText {
+  /** display name (file basename), never an absolute path */
+  name: string;
+  text: string;
+}
+
 export interface ExtensionModel {
   rootDir: string;
   manifest: ManifestJson;
@@ -102,6 +119,10 @@ export interface ExtensionModel {
   runtimeRequestedPermissions: string[];
   /** Static DNR rulesets that exist inside the package and were read. */
   dnrRulesets: DnrRuleset[];
+  /** _locales/<locale>/messages.json files that exist (parsed leniently; null when invalid). */
+  locales: LocaleMessages[];
+  /** Store-listing text passed with --listing (the detailed description), if any. */
+  listing?: ListingText;
   /** Set only when the input was a .zip/.crx: what actually ships. */
   package?: PackageInfo;
 }
