@@ -110,7 +110,7 @@ function judge(model: ExtensionModel, src: RuleSource): Finding[] {
     const id = rule.id !== undefined ? ` ${rule.id}` : "";
     const priority = typeof rule.priority === "number" ? rule.priority : 1;
     const escalate = src.dynamic && priority >= 1000
-      ? ` It is added at runtime with priority ${priority}, which overrides other extensions' rules; that combination is the pattern in a public abuse report.`
+      ? ` It is added at runtime with priority ${priority}; runtime registration with a very high priority is the pattern in a public abuse report.`
       : "";
     const disclosure = isDisclosed
       ? ` ${targetSite} is named in the extension's name, description or listing, so it looks disclosed; make sure the listing says pages are redirected.`
