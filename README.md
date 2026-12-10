@@ -72,7 +72,7 @@ permissions:
   security-events: write
 steps:
   - uses: actions/checkout@v4
-  - run: npx --yes tabsmith-lint@0.9.0 ./extension --format sarif > tabsmith.sarif
+  - run: npx --yes tabsmith-lint@0.10.0 ./extension --format sarif > tabsmith.sarif
   - uses: github/codeql-action/upload-sarif@v3
     if: always()
     with:
@@ -85,7 +85,7 @@ Or use the composite action in this repository (inputs: `path`, `format`, `fail-
 with telemetry off):
 
 ```yaml
-  - uses: rsub122/tabsmith-lint@v0.9.0
+  - uses: rsub122/tabsmith-lint@v0.10.0
     with:
       path: ./extension
       format: sarif
