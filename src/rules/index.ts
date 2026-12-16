@@ -8,8 +8,9 @@ import { obfuscationRules } from "./obfuscation.js";
 import { packageRules } from "./package.js";
 import { listingRules } from "./listing.js";
 import { dnrRules } from "./dnr.js";
+import { localeRules } from "./locales.js";
 
-export const allRules: Rule[] = [...permissionRules, ...mv3Rules, ...fileRules, ...securityRules, ...obfuscationRules, ...packageRules, ...listingRules, ...dnrRules];
+export const allRules: Rule[] = [...permissionRules, ...mv3Rules, ...fileRules, ...securityRules, ...obfuscationRules, ...packageRules, ...listingRules, ...dnrRules, ...localeRules];
 
 /** Run every rule and return all findings, ordered reject → fix → info. */
 export function runRules(model: ExtensionModel): Finding[] {

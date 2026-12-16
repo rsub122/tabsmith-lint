@@ -65,6 +65,8 @@ flags likely Chrome Web Store rejection risks before you submit:
   - obfuscated code ("Red Titanium": javascript-obfuscator output, packers, eval of
     decoded strings), naming the bundled package it comes from; minified code is fine
   - broken packaging: missing or wrong-case file references
+  - broken localization: invalid _locales messages.json, _locales without default_locale,
+    a missing default locale, or __MSG_ placeholders the default locale does not define
   - package hygiene (.zip/.crx input): .env files, private keys, .git, node_modules,
     source maps, tests and OS junk inside the upload; the 2 GB size limit; a leftover
     manifest "key"; manifest.json not at the zip root

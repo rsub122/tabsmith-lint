@@ -25,7 +25,7 @@ Chrome reviewers flag:
 |---|---|---|
 | Purple Potassium | Excessive / unused permissions | PERM001, PERM003, PERM004, PERM005 |
 | Blue Argon | Remotely hosted code / latent remote loaders / string execution / forbidden CSP | MV3001, MV3005, MV3002, MV3004 |
-| Yellow Magnesium | Functionality / broken packaging | FUNC001, FUNC002 |
+| Yellow Magnesium | Functionality / broken packaging / broken localization | FUNC001, FUNC002, FUNC003 |
 | Red Titanium | Obfuscated code (minification is fine) | OBF001 |
 | Harmful / unexpected behavior | DNR rules that strip sites' security headers | SEC001 |
 | Misleading or unexpected behavior | DNR rules that redirect top-level page loads to a different site | DNR001 |
@@ -145,7 +145,7 @@ exists, leave the severity at `fix`.
 
 ## Status
 
-Chrome-only, directory or `.zip`/`.crx` input, 20 rules (PERM001-005, MV3001-005, FUNC001-002,
+Chrome-only, directory or `.zip`/`.crx` input, 21 rules (PERM001-005, MV3001-005, FUNC001-003,
 SEC001, DNR001, OBF001, PKG001-003, META002, META004).
 
 MV3001 (remotely hosted code, `reject`) covers HTML `<script src="https://…">`, remote
@@ -201,6 +201,29 @@ extension name are not counted in its description) is `fix`. A bare run of 6+ sh
 comma-separated terms is `info`. Measured on the corpus manifests: META004 0 findings,
 META002 `fix` only on one archived MV2 sample with an 86-character name.
 
+FUNC003 (`_locales` integrity) flags localization problems that make Chrome refuse to load
+the extension, checked against Chrome 156 loading extensions unpacked and against
+Chromium's locale-loading source. `reject`: a `_locales/*/messages.json` that Chrome
+reads is not valid JSON or not in the format Chrome expects (Chrome accepts `//` and
+`/* */` comments, a UTF-8 BOM and `\xHH` escapes, but not trailing commas; every key
+needs an object with a `"message"` string); `_locales/` exists but `default_locale` is
+missing, or is not a Chrome locale name written exactly (e.g. `english`, `EN`, `pt-BR` or
+`pt_br`); `default_locale` is set but `_locales/` or `_locales/<default_locale>/messages.json`
+is missing; a manifest field Chrome localizes (`name`, `short_name`, `description`,
+`action`/`browser_action`/`page_action` `default_title`, `omnibox.keyword`, command
+descriptions, ...) uses `__MSG_key__` that the default locale does not define (keys are
+case-insensitive; `@@ui_locale` and the `@@bidi_*` messages are predefined). `fix`: the
+default locale folder or a `messages.json` differs only by letter case, which fails on
+case-sensitive systems such as Linux and the Chrome Web Store but works on macOS and
+Windows. `info`: a non-default locale lacks keys the default locale defines (Chrome falls
+back to the default locale), and problems in locale folders Chrome ignores, such as
+`pt-BR`, `DE` or `sh` (Chrome only reads supported locale names written as `pt_BR`).
+Measured: 0 `reject`/`fix` findings on the 26 localized extensions in the Google samples
+(including `_archive`) and the 7 release extensions; 5 `info` findings for incomplete
+translations (SponsorBlock, Stylus, FastForward and two archived samples). The archived
+`news_i18n` sample's Spanish file uses `\xHH` escapes, which Chrome accepts, so it is not
+flagged.
+
 OBF001 (obfuscated code, Red Titanium, `fix`) looks for fingerprints that minifiers
 never produce: `_0x`-style hexadecimal identifiers in quantity, javascript-obfuscator's
 string-array rotator and hex-index lookups, Dean Edwards' `eval(function(p,a,c,k,e,d)…)`
@@ -254,6 +277,7 @@ Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 | <a id="rule-dnr001"></a>DNR001 | A declarativeNetRequest rule redirects top-level page loads (`main_frame`) to a different site. |
 | <a id="rule-func001"></a>FUNC001 | A file referenced by manifest.json is missing or points outside the package. |
 | <a id="rule-func002"></a>FUNC002 | A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems). |
+| <a id="rule-func003"></a>FUNC003 | Broken `_locales` / `default_locale` / `__MSG_` setup that stops Chrome loading the extension (missing translations in other locales as info). |
 | <a id="rule-meta002"></a>META002 | The manifest name is longer than 75 characters or the description longer than 132 (literal or default locale; other locales as info). |
 | <a id="rule-meta004"></a>META004 | The name, description or `--listing` text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam, Yellow Argon). |
 | <a id="rule-mv3001"></a>MV3001 | Remotely hosted code is loaded (remote `<script src>`, import, importScripts, injected script, or chrome.scripting files). |

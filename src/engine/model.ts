@@ -96,6 +96,35 @@ export interface LocaleMessages {
   messages: Record<string, string> | null;
 }
 
+/** One entry of a parsed messages.json. */
+export interface LocaleEntry {
+  message: string;
+}
+
+/** One child of _locales/, as found on disk (FUNC003). */
+export interface LocaleCatalog {
+  /** directory name as stored, e.g. "en", "pt_BR", "pt-BR" */
+  name: string;
+  relPath: string;
+  isDirectory: boolean;
+  /** true when Chrome reads this folder (supported locale name) */
+  chromeReads: boolean;
+  messages: "file" | "missing" | "case-mismatch" | "not-file" | "unreadable";
+  messagesCaseVariant?: string;
+  content?: string;
+  bom?: boolean;
+  utf16?: boolean;
+}
+
+/** The _locales tree of the package (FUNC003). */
+export interface LocaleTree {
+  /** "dir": _locales/ is a directory; "other": _locales exists but is not a directory,
+   *  or only a differently-cased "_Locales" exists; "absent": no _locales. */
+  localesDir: "dir" | "other" | "absent";
+  localesDirCaseVariant?: string;
+  locales: LocaleCatalog[];
+}
+
 /** Store listing text supplied by the user (not part of the package). */
 export interface ListingText {
   /** display name (file basename), never an absolute path */
@@ -121,6 +150,8 @@ export interface ExtensionModel {
   dnrRulesets: DnrRuleset[];
   /** _locales/<locale>/messages.json files that exist (parsed leniently; null when invalid). */
   locales: LocaleMessages[];
+  /** The _locales tree, including locale folders without a messages.json (FUNC003). */
+  localeTree: LocaleTree;
   /** Store-listing text passed with --listing (the detailed description), if any. */
   listing?: ListingText;
   /** Set only when the input was a .zip/.crx: what actually ships. */

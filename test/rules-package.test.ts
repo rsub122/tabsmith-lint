@@ -15,7 +15,8 @@ const pkg = (r: { findings: Finding[] }, id = "PKG001") => r.findings.filter((f)
 
 describe("PKG001: files that should not ship (archive input)", () => {
   it("clean package → no PKG findings, verdict pass", () => {
-    const r = lintZip([{ name: "icons/128.png", data: Buffer.alloc(10) }, { name: "_locales/en/messages.json", data: {} }]);
+    // _locales needs "default_locale" (FUNC003), otherwise Chrome refuses to load the extension.
+    const r = lintZip([{ name: "icons/128.png", data: Buffer.alloc(10) }, { name: "_locales/en/messages.json", data: {} }], { ...MANIFEST, default_locale: "en" });
     expect(r.findings.filter((f) => f.ruleId.startsWith("PKG"))).toEqual([]);
     expect(r.verdict).toBe("pass");
   });

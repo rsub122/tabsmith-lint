@@ -1,0 +1,4 @@
+{
+  "extName": { "message": "Locale Demo" },
+  "extDesc": { "message": "Fixture: the manifest description uses __MSG_extDescription__, which is not defined here." }
+}

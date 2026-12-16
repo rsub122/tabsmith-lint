@@ -3,7 +3,7 @@
  *  test/ci-options.test.ts checks this list against the rule sources. */
 export const KNOWN_RULE_IDS: readonly string[] = [
   "DNR001",
-  "FUNC001", "FUNC002",
+  "FUNC001", "FUNC002", "FUNC003",
   "META002", "META004",
   "MV3001", "MV3002", "MV3003", "MV3004", "MV3005",
   "OBF001",
@@ -29,6 +29,7 @@ export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
   DNR001: { name: "DnrTopLevelRedirect", shortDescription: "A declarativeNetRequest rule redirects top-level page loads (main_frame) to a different site.", chromeViolation: "Misleading or Unexpected Behavior" },
   FUNC001: { name: "MissingManifestFile", shortDescription: "A file referenced by manifest.json is missing or points outside the package.", chromeViolation: "Yellow Magnesium" },
   FUNC002: { name: "CaseMismatch", shortDescription: "A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems).", chromeViolation: "Yellow Magnesium" },
+  FUNC003: { name: "LocalesIntegrity", shortDescription: "Broken localization that stops Chrome loading the extension: invalid _locales messages.json, _locales without default_locale, missing default locale messages, or undefined __MSG_ keys (missing translations in other locales as info).", chromeViolation: "Yellow Magnesium" },
   META002: { name: "ListingFieldTooLong", shortDescription: "The manifest name is longer than 75 characters or the description longer than 132 (literal or default locale; other locales as info)." },
   META004: { name: "KeywordSpam", shortDescription: "The name, description or listing text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam).", chromeViolation: "Yellow Argon" },
   MV3001: { name: "RemotelyHostedCode", shortDescription: "Remotely hosted code is loaded (remote <script src>, import, importScripts, injected script, or chrome.scripting files).", chromeViolation: "Blue Argon" },

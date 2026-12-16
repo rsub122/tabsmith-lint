@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-16
+
+### Added
+- **FUNC003 `_locales` integrity.** Flags localization setups that stop Chrome loading the
+  extension (`reject`): a `_locales/*/messages.json` that Chrome reads and cannot parse or
+  that is not in Chrome's messages format; `_locales/` present without `default_locale`;
+  `default_locale` set but `_locales/` or `_locales/<default_locale>/messages.json` missing;
+  `default_locale` set to a name that is not a Chrome locale written exactly (e.g. `english`,
+  `EN`, `pt-BR`, `pt_br`);
+  and a localized manifest field using `__MSG_key__` that the default locale does not define.
+  A default locale folder or `messages.json` that differs only by letter case is `fix`
+  (fails on case-sensitive systems). Keys missing from non-default locales, and problems in
+  locale folders Chrome ignores (e.g. `pt-BR`, `DE`), are `info`. Chrome accepts comments, a
+  UTF-8 BOM and `\xHH` escapes in messages.json, so those are not flagged. Checked against
+  Chrome 156 loading extensions unpacked; 0 `reject`/`fix` findings on the corpus.
+
+### Changed
+- The `_locales` loader moved to `src/engine/locales.ts`; META002 behaviour is unchanged.
+- 21 rules (was 20). SARIF `rules` and the README rule table include FUNC003.
+
 ## [0.10.0] - 2026-12-10
 
 ### Added
