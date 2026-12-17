@@ -84,16 +84,66 @@ export function hasTagsBlock(text: string): boolean {
   return TAGS_RE.test(text);
 }
 
-/** Longest bare run of short separated terms on one line/sentence, or [] if under the threshold. */
+/** A heading/phrase that introduces a functional list (supported languages, export
+ *  formats, columns, integrations, templates (...)). Such lists describe what the
+ *  extension does and are not keyword spam. */
+const FUNCTIONAL_HEADING_RE =
+  /\b(?:languages?|locales?|formats?|file types?|columns?|fields?|integrations?|templates?|units?|currenc(?:y|ies)|themes?|shortcuts?)\b/i;
+const FUNCTIONAL_QUALIFIER_RE = /\b(?:supported|supports?|available|output|export(?:s|ed)?|input|import(?:s|ed)?|recogni[sz]ed|templates?)\b/i;
+const TAG_HEADING_RE = /\b(?:tags?|keywords?|search terms?|regions?|locations?|countries)\b/i;
+
+/** True when the list in `segment` (which starts at `start` in `text`) follows a
+ *  functional heading: a "<label>:" prefix on the same line, "templates (" / "recognized in"
+ *  just before it, or a heading line shortly above it. Tags:/Keywords:/Search terms:
+ *  labels never count. */
+export function followsFunctionalHeading(text: string, start: number): boolean {
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const before = text.slice(lineStart, start);
+  const functional = (label: string) =>
+    !TAG_HEADING_RE.test(label) &&
+    ((FUNCTIONAL_HEADING_RE.test(label) && (FUNCTIONAL_QUALIFIER_RE.test(label) || /:\s*$/.test(label.trimEnd()))) ||
+      /\brecogni[sz]ed in\b/i.test(label));
+  // same line: "Supported languages: a, b, c" or "templates (a, b, c)"
+  const colon = before.lastIndexOf(":");
+  if (colon >= 0 && functional(before.slice(0, colon + 1))) return true;
+  const paren = before.lastIndexOf("(");
+  if (paren >= 0 && /\b(?:templates?|columns?|fields?)\s*$/i.test(before.slice(0, paren))) return true;
+  if (/\brecogni[sz]ed in\s*$/i.test(before)) return true;
+  if (before.trim()) return false;
+  // previous non-empty lines (up to 3), stopping at another list
+  const prev = text.slice(0, lineStart).split("\n").map((l) => l.trim()).filter(Boolean).slice(-3).reverse();
+  for (const line of prev) {
+    if (TAG_HEADING_RE.test(line) && /:\s*$/.test(line)) return false;
+    if (line.split(/\s*(?:,|\/|\||•|·)\s*/).length >= TERM_RUN_THRESHOLD) return false;
+    if (functional(line)) return true;
+    if (!/^[-*•✓]\s*/.test(line)) return false;
+  }
+  return false;
+}
+
+/** Longest bare run of short separated terms on one line/sentence, or [] if under the threshold.
+ *  Runs that follow a functional heading are skipped (META004 calibration, v0.12.0). */
 export function termRun(text: string): string[] {
   let best: string[] = [];
-  for (const segment of text.split(/[\n.!?;:()]/)) {
+  const sep = /[\n.!?;:()]/g;
+  let segStart = 0;
+  const segments: [string, number][] = [];
+  let mm: RegExpExecArray | null;
+  while ((mm = sep.exec(text)) !== null) {
+    segments.push([text.slice(segStart, mm.index), segStart]);
+    segStart = mm.index + 1;
+  }
+  segments.push([text.slice(segStart), segStart]);
+  for (const [segment, start] of segments) {
     const items = segment
       .split(/\s*(?:,|\/|\||•|·)\s*/)
       .map((x) => x.trim().replace(/^(and|or|&)\s+/i, ""))
       .filter(Boolean);
     if (items.length < TERM_RUN_THRESHOLD) continue;
-    if (items.every((x) => x.split(/\s+/).length <= 3 && x.length <= 30) && items.length > best.length) best = items;
+    if (items.every((x) => x.split(/\s+/).length <= 3 && x.length <= 30) && items.length > best.length) {
+      if (followsFunctionalHeading(text, start + (segment.length - segment.trimStart().length))) continue;
+      best = items;
+    }
   }
   return best;
 }

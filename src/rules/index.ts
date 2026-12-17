@@ -9,8 +9,9 @@ import { packageRules } from "./package.js";
 import { listingRules } from "./listing.js";
 import { dnrRules } from "./dnr.js";
 import { localeRules } from "./locales.js";
+import { privacyRules } from "./privacy.js";
 
-export const allRules: Rule[] = [...permissionRules, ...mv3Rules, ...fileRules, ...securityRules, ...obfuscationRules, ...packageRules, ...listingRules, ...dnrRules, ...localeRules];
+export const allRules: Rule[] = [...permissionRules, ...mv3Rules, ...fileRules, ...securityRules, ...obfuscationRules, ...packageRules, ...listingRules, ...dnrRules, ...localeRules, ...privacyRules];
 
 /** Run every rule and return all findings, ordered reject → fix → info. */
 export function runRules(model: ExtensionModel): Finding[] {

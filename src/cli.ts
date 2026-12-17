@@ -67,6 +67,9 @@ flags likely Chrome Web Store rejection risks before you submit:
   - broken packaging: missing or wrong-case file references
   - broken localization: invalid _locales messages.json, _locales without default_locale,
     a missing default locale, or __MSG_ placeholders the default locale does not define
+  - privacy disclosure hints (info only): analytics/telemetry, page URLs or content read
+    alongside network requests, bundled analytics libraries, plain http:// or data in
+    request URLs, Web Push, and a --listing text without a privacy policy
   - package hygiene (.zip/.crx input): .env files, private keys, .git, node_modules,
     source maps, tests and OS junk inside the upload; the 2 GB size limit; a leftover
     manifest "key"; manifest.json not at the zip root

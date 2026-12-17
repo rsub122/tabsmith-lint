@@ -8,7 +8,7 @@ export const KNOWN_RULE_IDS: readonly string[] = [
   "MV3001", "MV3002", "MV3003", "MV3004", "MV3005",
   "OBF001",
   "PARSE",
-  "PERM001", "PERM002", "PERM003", "PERM004", "PERM005",
+  "PERM001", "PERM002", "PERM003", "PERM004", "PERM005", "PRIV001",
   "PKG001", "PKG002", "PKG003",
   "SEC001",
 ];
@@ -44,6 +44,7 @@ export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
   PERM003: { name: "RedundantActiveTab", shortDescription: "\"activeTab\" is redundant with broad host permissions.", chromeViolation: "Purple Potassium" },
   PERM004: { name: "RedundantTabs", shortDescription: "\"tabs\" is redundant with broad host permissions.", chromeViolation: "Purple Potassium" },
   PERM005: { name: "BroadHostAccess", shortDescription: "Broad host access (<all_urls>, *://*/*) is requested.", chromeViolation: "Purple Potassium" },
+  PRIV001: { name: "PrivacyDisclosureHints", shortDescription: "Info-only privacy checklist: analytics/telemetry, page URLs or content read alongside network requests, bundled analytics libraries, plain http:// or data in request URLs, Web Push, and a --listing text without a privacy policy.", chromeViolation: "Purple Argon" },
   PKG001: { name: "FilesThatShouldNotShip", shortDescription: "The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths)." },
   PKG002: { name: "ManifestKey", shortDescription: "manifest.json sets \"key\", a development-only field." },
   PKG003: { name: "PackageSizeLimit", shortDescription: "The package exceeds, or is close to, the Chrome Web Store 2 GB limit." },

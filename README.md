@@ -32,6 +32,7 @@ Chrome reviewers flag:
 | Yellow Argon | Keyword spam: `Tags:`/`Keywords:` blocks or lists of 3+ product names in the name, description or listing | META004 |
 | Listing metadata | Manifest `name` over 75 / `description` over 132 characters | META002 |
 | Upload / package hygiene | Secrets, `.git`, `node_modules` etc. in the zip; 2 GB limit; leftover `"key"` | PKG001, PKG003, PKG002 |
+| Purple Argon | Inaccurate privacy declarations (info-only checklist of what the package does) | PRIV001 |
 
 ```bash
 npx tabsmith-lint ./my-extension
@@ -145,7 +146,7 @@ exists, leave the severity at `fix`.
 
 ## Status
 
-Chrome-only, directory or `.zip`/`.crx` input, 21 rules (PERM001-005, MV3001-005, FUNC001-003,
+Chrome-only, directory or `.zip`/`.crx` input, 22 rules (PERM001-005, PRIV001, MV3001-005, FUNC001-003,
 SEC001, DNR001, OBF001, PKG001-003, META002, META004).
 
 MV3001 (remotely hosted code, `reject`) covers HTML `<script src="https://…">`, remote
@@ -199,7 +200,25 @@ from a curated list (case-sensitive; Google and Microsoft products count once ea
 browsers and ambiguous words like Zoom or Edge are not counted; brands in your own
 extension name are not counted in its description) is `fix`. A bare run of 6+ short
 comma-separated terms is `info`. Measured on the corpus manifests: META004 0 findings,
-META002 `fix` only on one archived MV2 sample with an 86-character name.
+META002 `fix` only on one archived MV2 sample with an 86-character name. Since v0.12.0 the
+bare-list `info` is skipped when the list follows a functional heading, such as
+"Supported languages:", "Supported formats:", "Export columns:", "Integrations:",
+"templates (…)" or "recognized in …". `Tags:`/`Keywords:`/`Search terms:` blocks and lists
+of 3+ third-party product names stay `fix`, even under such a heading.
+
+PRIV001 (privacy disclosure hints, Purple Argon) is `info` only and never changes the verdict
+or the exit code. From January 2027 every Chrome Web Store submission and update must select
+either "I do not collect any user data" or at least one data-collection category, and give a
+valid Privacy Policy URL. Those are Dashboard fields, which are not in the package, so
+tabsmith-lint cannot check them. Instead PRIV001 lists what the package itself does that a
+declaration should cover: analytics/telemetry SDKs and endpoints ("User activity"); tab URLs
+or titles read while the extension makes network requests ("Web history"); page content read
+in a file that also makes network requests ("Website content"); bundled third-party analytics
+libraries, named by file; plain `http://` request URLs and data put in a request URL; and Web
+Push (`PushManager`, push events, the `gcm` permission). With `--listing`, it also hints when
+the listing text does not mention a privacy policy. Every PRIV001 message repeats the January
+reminder. Measured on the corpus (312 manifests): 24 `info` findings in 20 extensions, 0 verdict
+changes.
 
 FUNC003 (`_locales` integrity) flags localization problems that make Chrome refuse to load
 the extension, checked against Chrome 156 loading extensions unpacked and against
@@ -292,6 +311,7 @@ Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 | <a id="rule-perm003"></a>PERM003 | "activeTab" is redundant with broad host permissions. |
 | <a id="rule-perm004"></a>PERM004 | "tabs" is redundant with broad host permissions. |
 | <a id="rule-perm005"></a>PERM005 | Broad host access (`<all_urls>`, `*://*/*`) is requested. |
+| <a id="rule-priv001"></a>PRIV001 | Info-only privacy checklist: analytics/telemetry, page URLs or content read alongside network requests, bundled analytics libraries, plain `http://` or data in request URLs, Web Push, and a `--listing` text without a privacy policy. |
 | <a id="rule-pkg001"></a>PKG001 | The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths). |
 | <a id="rule-pkg002"></a>PKG002 | manifest.json sets "key", a development-only field. |
 | <a id="rule-pkg003"></a>PKG003 | The package exceeds, or is close to, the Chrome Web Store 2 GB limit. |

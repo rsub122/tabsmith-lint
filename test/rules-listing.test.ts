@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { analyze, stripJsonComments } from "../src/engine/analyze.js";
-import { brandFamilies, hasTagsBlock, termRun } from "../src/rules/listing.js";
+import { brandFamilies, hasTagsBlock, termRun, followsFunctionalHeading } from "../src/rules/listing.js";
 import { run } from "../src/cli.js";
 import { fixtureDir } from "./helpers.js";
 
@@ -174,6 +174,70 @@ describe("META004: keyword spam (Yellow Argon)", () => {
     expect(f).toHaveLength(1);
     expect(f[0].severity).toBe("info");
     expect(f[0].confidence).toBe("low");
+  });
+
+  describe("META004 calibration: lists under functional headings (v0.12.0)", () => {
+    const L = "English, French, German, Spanish, Italian, Japanese, Korean";
+    const meta = (listing: string, extra: object = {}) => only(lint({ "manifest.json": manifest(extra) }, listing), "META004");
+
+    it("a list after 'Supported languages:' on the same line is not flagged", () => {
+      expect(meta(`Translate the page.
+Supported languages: ${L}`)).toEqual([]);
+    });
+
+    it("a list on the lines under a functional heading is not flagged", () => {
+      expect(meta(`Export your data.
+Supported formats:
+CSV, JSON, XML, PDF, TXT, HTML, Markdown`)).toEqual([]);
+      expect(meta(`Export your data.
+Export columns:
+- Name, Date, Amount, Category, Notes, Tags, Account`)).toEqual([]);
+      expect(meta(`Works with your tools.
+Integrations:
+Slack notifications, email digests, calendar sync, webhooks, CSV export, Zapier hooks`)).toEqual([]);
+    });
+
+    it("'templates (...)' and 'recognized in ...' inline lists are not flagged", () => {
+      expect(meta(`Ships with templates (Invoice, Receipt, Quote, Report, Letter, Resume, Memo)`)).toEqual([]);
+      expect(meta(`Shortcuts recognized in the address bar, tab strip, toolbar, side panel, options page, context menu, devtools`)).toEqual([]);
+    });
+
+    it("a bare list without a functional heading is still info", () => {
+      const f = meta(`Convert units fast.
+${L}`);
+      expect(f).toHaveLength(1);
+      expect(f[0].severity).toBe("info");
+      expect(meta(`Tab manager
+Keywords
+foo
+${L}`)[0]?.severity ?? "info").toBe("info");
+    });
+
+    it("explicit Tags:/Keywords:/Search terms: blocks stay fix, even under a functional heading", () => {
+      for (const label of ["Tags", "Keywords", "Search terms"]) {
+        const f = meta(`Supported languages:
+${label}: tabs, tab manager, productivity`);
+        expect(f).toHaveLength(1);
+        expect(f[0].severity).toBe("fix");
+      }
+      const g = meta(`Supported languages: ${L}
+Tags: translate, translator`);
+      expect(g).toHaveLength(1);
+      expect(g[0].severity).toBe("fix");
+    });
+
+    it("3+ third-party product names stay fix even under a functional heading", () => {
+      const f = meta("Supported integrations: Slack, Notion, Trello, Asana, Figma");
+      expect(f).toHaveLength(1);
+      expect(f[0].severity).toBe("fix");
+    });
+
+    it("followsFunctionalHeading only looks at the heading, not the list itself", () => {
+      const t = `Supported languages: ${L}`;
+      expect(followsFunctionalHeading(t, t.indexOf("English"))).toBe(true);
+      const u = `Length, Weight, Temperature, Volume, Speed, Area, Time`;
+      expect(followsFunctionalHeading(u, 0)).toBe(false);
+    });
   });
 
   it("an ordinary descriptive listing has no META findings", () => {

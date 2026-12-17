@@ -310,6 +310,21 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
               },
             },
             {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-priv001",
+              "id": "PRIV001",
+              "name": "PrivacyDisclosureHints",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                  "Purple Argon",
+                ],
+              },
+              "shortDescription": {
+                "text": "Info-only privacy checklist: analytics/telemetry, page URLs or content read alongside network requests, bundled analytics libraries, plain http:// or data in request URLs, Web Push, and a --listing text without a privacy policy.",
+              },
+            },
+            {
               "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-pkg001",
               "id": "PKG001",
               "name": "FilesThatShouldNotShip",

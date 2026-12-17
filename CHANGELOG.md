@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-12-17
+
+### Added
+- **PRIV001 privacy disclosure hints (Purple Argon), `info` only.** Lists what the package does
+  that a privacy declaration should cover: analytics/telemetry SDKs and endpoints (User activity);
+  tab URLs or titles read while the extension makes network requests (Web history); page content
+  read in a file that also makes network requests (Website content); bundled third-party analytics
+  libraries, named by file; plain `http://` request URLs and data put in a request URL; and Web
+  Push (`PushManager`, push events, the `gcm` permission). With `--listing`, it hints when the
+  listing text does not mention a privacy policy. Every message repeats the reminder that from
+  January 2027 every submission and update must select "I do not collect any user data" or at
+  least one data-collection category, and give a valid Privacy Policy URL; those are Dashboard
+  fields, which are not in the package. Never changes the verdict or the exit code. On the corpus
+  (312 manifests): 24 `info` findings in 20 extensions, 0 verdict changes.
+
+### Changed
+- **META004 calibration.** The bare-list `info` (a run of 6+ short comma-separated terms) is
+  skipped when the list follows a functional heading, such as "Supported languages:", "Supported
+  formats:", "Export columns:", "Integrations:", "templates (…)" or "recognized in …".
+  `Tags:`/`Keywords:`/`Search terms:` blocks and lists of 3+ third-party product names stay `fix`,
+  even under such a heading. META004 corpus findings: 0 before, 0 after.
+- 22 rules (was 21). SARIF `rules` and the README rule table include PRIV001.
+
 ## [0.11.0] - 2026-12-16
 
 ### Added
