@@ -70,7 +70,8 @@ describe("SARIF 2.1.0 output: shape", () => {
   it("no findings → empty results array, still valid", () => {
     const { r, log } = sarifOf("pass-basic-mv3");
     expect(r.exitCode).toBe(0);
-    expect(log.runs[0].results).toEqual([]);
+    // pass-basic-mv3 declares no icons, so only the META001 "no icons" info remains.
+    expect(log.runs[0].results.map((x: any) => [x.ruleId, x.level])).toEqual([["META001", "note"]]);
   });
 
   it("invalid --format still errors and names sarif", () => {
@@ -130,9 +131,9 @@ describe("SARIF: repo-relative paths", () => {
   it("explicit cwd option: paths follow it", () => {
     const report = analyze(fixtureDir("unused-storage"), { version: "0.0.0-test" });
     const log = JSON.parse(renderSarif(report, { cwd: join(ROOT, "fixtures") }));
-    expect(uris(log)).toEqual(["unused-storage/manifest.json"]);
+    expect([...new Set(uris(log))]).toEqual(["unused-storage/manifest.json"]);
     const atRoot = JSON.parse(renderSarif(report, { cwd: fixtureDir("unused-storage") }));
-    expect(uris(atRoot)).toEqual(["manifest.json"]);
+    expect([...new Set(uris(atRoot))]).toEqual(["manifest.json"]);
   });
 
   it("input outside cwd: extension-relative uri under EXTENSION_ROOT, no absolute path", () => {

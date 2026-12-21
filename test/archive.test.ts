@@ -59,20 +59,22 @@ describe("archive reader", () => {
     });
   });
 
-  it("extracts code/JSON content exactly (deflate and stored); binaries become empty placeholders", () => {
+  it("extracts code/JSON content exactly (deflate and stored); images are extracted, other binaries become empty placeholders", () => {
     const js = "const x = 1;\n".repeat(500) + "// ünïcödé";
     const zip = buildZip([
       { name: "manifest.json", data: MANIFEST },
       { name: "bg.js", data: js },
       { name: "raw.js", data: js, store: true },
       { name: "icon.png", data: Buffer.alloc(1000, 7) },
+      { name: "font.woff", data: Buffer.alloc(500, 3) },
     ]);
     withArchive(zip, ".zip", (p) => {
       const x = extractArchive(p);
       try {
         expect(readFileSync(join(x.dir, "bg.js"), "utf8")).toBe(js);
         expect(readFileSync(join(x.dir, "raw.js"), "utf8")).toBe(js);
-        expect(readFileSync(join(x.dir, "icon.png")).length).toBe(0);
+        expect(readFileSync(join(x.dir, "icon.png")).length).toBe(1000); // images keep their bytes (icon checks)
+        expect(readFileSync(join(x.dir, "font.woff")).length).toBe(0);
       } finally {
         x.cleanup();
       }

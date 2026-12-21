@@ -213,3 +213,44 @@ describe("FUNC003 helpers", () => {
     for (const l of ["pt-BR", "DE", "pt_br", "sh", "hmn", "iw", ".svn", "xx"]) expect(isChromeLocaleDir(l)).toBe(false);
   });
 });
+
+describe("FUNC003: __MSG_ in fields Chrome never localizes (v0.13.0)", () => {
+  // Chrome 156 refuses to load each of these whether or not the key is defined
+  // (verified with Extensions.loadUnpacked); a normal localized name/description loads.
+  const DEFINED = { ...EN, pat: { message: "https://*.example.com/*" }, nope: { message: "schema.json" }, img: { message: "x.png" } };
+  const cs = (extra: Record<string, unknown>) => manifest({ description: "__MSG_desc__", content_scripts: [{ matches: ["<all_urls>"], js: ["c.js"], ...extra }] });
+  const msgs = (m: object) => ({ "_locales/en/messages.json": m, "c.js": "", "schema.json": "{}", "x.png": "" });
+
+  it("negative: a normal localized name and description loads cleanly (no FUNC003)", () => {
+    const r = analyzeExt({ "manifest.json": manifest({ description: "__MSG_desc__", content_scripts: [{ matches: ["<all_urls>"], exclude_matches: ["https://a.example/*"], js: ["c.js"] }], storage: { managed_schema: "schema.json" } }), ...msgs(DEFINED) });
+    expect(r.findings.filter((f) => f.ruleId === "FUNC003")).toEqual([]);
+  });
+
+  for (const [label, m] of [["defined", DEFINED], ["undefined", EN]] as const) {
+    it(`content_scripts matches with a ${label} __MSG_ key -> reject`, () => {
+      const r = f3({ "manifest.json": cs({ matches: ["__MSG_pat__"] }), ...msgs(m) });
+      expect(r.map((f) => f.severity)).toEqual(["reject"]);
+      expect(r[0].message).toContain("content script match patterns");
+      expect(r[0].message).not.toContain("paths");
+    });
+    it(`content_scripts exclude_matches with a ${label} __MSG_ key -> reject`, () => {
+      expect(sev({ "manifest.json": cs({ exclude_matches: ["__MSG_pat__"] }), ...msgs(m) })).toEqual(["reject"]);
+    });
+    it(`storage.managed_schema with a ${label} __MSG_ key -> reject`, () => {
+      const r = f3({ "manifest.json": manifest({ description: "__MSG_desc__", storage: { managed_schema: "__MSG_nope__.json" } }), ...msgs(m) });
+      expect(r.map((f) => f.severity)).toEqual(["reject"]);
+      expect(r[0].message).toContain("managed storage schema file path");
+      expect(r[0].message).not.toContain("match patterns");
+    });
+    it(`theme.images with a ${label} __MSG_ key -> reject`, () => {
+      const r = f3({ "manifest.json": manifest({ description: "__MSG_desc__", theme: { images: { theme_frame: "__MSG_img__.png" } } }), ...msgs(m) });
+      expect(r.map((f) => f.severity)).toEqual(["reject"]);
+      expect(r[0].message).toContain("theme image file paths");
+      expect(r[0].message).not.toContain("match patterns");
+    });
+  }
+
+  it("plain match patterns, schema and theme image paths are not flagged", () => {
+    expect(f3({ "manifest.json": manifest({ content_scripts: [{ matches: ["https://*.example.com/*"], exclude_matches: ["*://a.example/*"], js: ["c.js"] }], storage: { managed_schema: "schema.json" }, theme: { images: { theme_frame: "x.png" } } }), ...msgs(EN) })).toEqual([]);
+  });
+});

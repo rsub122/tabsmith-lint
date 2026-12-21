@@ -25,10 +25,18 @@ inputs:
     description: Optional text/Markdown file with the store listing's detailed description, checked for keyword spam (--listing).
     required: false
     default: ""
+  assets:
+    description: Optional folder of store listing images (screenshots, promo tiles), checked by META006 (--assets).
+    required: false
+    default: ""
+  previous-version:
+    description: Optional previously published version(s), comma-separated; flags a manifest version that is not strictly higher (--previous-version).
+    required: false
+    default: ""
   version:
     description: tabsmith-lint version to run from npm.
     required: false
-    default: "0.12.0"
+    default: "0.13.0"
 runs:
   using: composite
   steps:
@@ -42,11 +50,15 @@ runs:
         TABSMITH_FAIL_ON: ${{ inputs.fail-on }}
         TABSMITH_OUTPUT: ${{ inputs.output }}
         TABSMITH_LISTING: ${{ inputs.listing }}
+        TABSMITH_ASSETS: ${{ inputs.assets }}
+        TABSMITH_PREVIOUS_VERSION: ${{ inputs.previous-version }}
         TABSMITH_VERSION: ${{ inputs.version }}
         TABSMITH_TELEMETRY: "0"
       run: |
         args=("$TABSMITH_PATH" --format "$TABSMITH_FORMAT" --fail-on "$TABSMITH_FAIL_ON")
         if [ -n "$TABSMITH_LISTING" ]; then args+=(--listing "$TABSMITH_LISTING"); fi
+        if [ -n "$TABSMITH_ASSETS" ]; then args+=(--assets "$TABSMITH_ASSETS"); fi
+        if [ -n "$TABSMITH_PREVIOUS_VERSION" ]; then args+=(--previous-version "$TABSMITH_PREVIOUS_VERSION"); fi
         if [ -n "$TABSMITH_OUTPUT" ]; then
           npx --yes "tabsmith-lint@$TABSMITH_VERSION" "${args[@]}" > "$TABSMITH_OUTPUT"
         else

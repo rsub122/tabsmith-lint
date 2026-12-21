@@ -6,6 +6,7 @@ import type { Severity } from "./engine/model.js";
 import { analyzeInput } from "./engine/analyze.js";
 import { ManifestError } from "./engine/manifest.js";
 import { KNOWN_RULE_IDS } from "./rules/ids.js";
+import { parseChromeVersion } from "./rules/assets.js";
 import { verdictExitCode } from "./engine/verdict.js";
 import { renderHuman } from "./reporters/human.js";
 import { renderJson } from "./reporters/json.js";
@@ -37,7 +38,7 @@ function defaultContext(): RunContext {
 }
 
 const USAGE =
-  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json|sarif] [--browser chrome] [--min-severity reject|fix|info] [--ignore RULE[,RULE...]] [--fail-on reject|fix|none] [--listing FILE] [--telemetry on|off]";
+  "Usage: tabsmith-lint <extension-dir | extension.zip | extension.crx> [--format human|json|sarif] [--browser chrome] [--min-severity reject|fix|info] [--ignore RULE[,RULE...]] [--fail-on reject|fix|none] [--listing FILE] [--assets DIR] [--previous-version V[,V...]] [--telemetry on|off]";
 
 function version(): string {
   try {
@@ -67,6 +68,10 @@ flags likely Chrome Web Store rejection risks before you submit:
   - broken packaging: missing or wrong-case file references
   - broken localization: invalid _locales messages.json, _locales without default_locale,
     a missing default locale, or __MSG_ placeholders the default locale does not define
+  - listing assets (info or fix, never reject): a missing, non-PNG or wrongly sized
+    128x128 store icon, other icon sizes that do not match their declared size, an
+    invalid manifest version (or one not higher than --previous-version), and with
+    --assets the store screenshots and promo tiles
   - privacy disclosure hints (info only): analytics/telemetry, page URLs or content read
     alongside network requests, bundled analytics libraries, plain http:// or data in
     request URLs, Web Push, and a --listing text without a privacy policy
@@ -91,6 +96,11 @@ Options:
                                    itself errors (exit 3). Output still shows every finding
   --listing FILE                   also check your store listing's detailed description
                                    (a plain-text or Markdown file) for keyword spam
+  --assets DIR                     also check store listing images in DIR: screenshots
+                                   must be 1280x800 or 640x400, 1 to 5 per folder
+                                   (one folder per locale), promo tiles 440x280 / 1400x560
+  --previous-version V[,V...]      the version(s) already published; flags a manifest
+                                   version that is not strictly greater (repeatable)
   --telemetry on|off               save your choice for opt-in anonymous usage stats
                                    (off by default; TABSMITH_TELEMETRY=0 always disables;
                                    see the README for exactly what is sent)
@@ -110,6 +120,8 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
   const ignore: string[] = [];
   let failOn = "fix";
   let listingPath: string | undefined;
+  let assetsDir: string | undefined;
+  const previousVersions: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -119,6 +131,10 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
     else if (arg === "--ignore") ignore.push(...(argv[++i] ?? "").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean));
     else if (arg === "--fail-on") failOn = argv[++i] ?? "";
     else if (arg === "--listing") listingPath = argv[++i] ?? "";
+    else if (arg === "--assets") assetsDir = argv[++i] ?? "";
+    else if (arg === "--previous-version") previousVersions.push(...(argv[++i] ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+    else if (arg.startsWith("--assets=")) assetsDir = arg.slice("--assets=".length);
+    else if (arg.startsWith("--previous-version=")) previousVersions.push(...arg.slice("--previous-version=".length).split(",").map((x) => x.trim()).filter(Boolean));
     else if (arg === "--telemetry") telemetry = argv[++i] ?? "";
     else if (arg === "-h" || arg === "--help") return { exitCode: 0, stdout: helpText() };
     else if (arg === "-v" || arg === "--version") return { exitCode: 0, stdout: version() };
@@ -158,9 +174,21 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
     }
   }
 
+  let assets: { dir: string } | undefined;
+  if (assetsDir !== undefined) {
+    try {
+      if (!assetsDir || !statSync(assetsDir).isDirectory()) throw new Error("not a directory");
+      assets = { dir: assetsDir };
+    } catch {
+      return { exitCode: 3, stderr: "Cannot read --assets directory: " + (assetsDir || "(missing value)") };
+    }
+  }
+  const badPrev = previousVersions.filter((v) => !parseChromeVersion(v));
+  if (badPrev.length) return { exitCode: 3, stderr: "Invalid --previous-version " + badPrev.map((v) => JSON.stringify(v)).join(", ") + " (expected 1 to 4 dot-separated integers, e.g. 1.2.0)." };
+
   let report;
   try {
-    report = analyzeInput(dir, { version: version(), minSeverity, ignore, ...(listing ? { listing } : {}) });
+    report = analyzeInput(dir, { version: version(), minSeverity, ignore, ...(listing ? { listing } : {}), ...(assets ? { assets } : {}), ...(previousVersions.length ? { previousVersions } : {}) });
   } catch (e) {
     const msg = e instanceof ManifestError ? e.message : (e as Error).message;
     return { exitCode: 3, stderr: `error: ${msg}` };

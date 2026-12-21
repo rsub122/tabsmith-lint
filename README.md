@@ -30,7 +30,7 @@ Chrome reviewers flag:
 | Harmful / unexpected behavior | DNR rules that strip sites' security headers | SEC001 |
 | Misleading or unexpected behavior | DNR rules that redirect top-level page loads to a different site | DNR001 |
 | Yellow Argon | Keyword spam: `Tags:`/`Keywords:` blocks or lists of 3+ product names in the name, description or listing | META004 |
-| Listing metadata | Manifest `name` over 75 / `description` over 132 characters | META002 |
+| Listing metadata / listing assets | Manifest `name` over 75 / `description` over 132 characters; store icon, icon sizes, version format, screenshots and promo tiles (info or fix, never reject) | META002, META001, META003, META005, META006 |
 | Upload / package hygiene | Secrets, `.git`, `node_modules` etc. in the zip; 2 GB limit; leftover `"key"` | PKG001, PKG003, PKG002 |
 | Purple Argon | Inaccurate privacy declarations (info-only checklist of what the package does) | PRIV001 |
 
@@ -43,6 +43,8 @@ npx tabsmith-lint ./my-extension --fail-on reject          # only reject-level f
 npx tabsmith-lint ./my-extension.zip       # lint exactly what you upload (.zip or .crx)
 npx tabsmith-lint ./my-extension --format sarif > tabsmith.sarif   # SARIF 2.1.0 for code scanning
 npx tabsmith-lint ./my-extension --listing store-description.md     # also check the store listing text for keyword spam
+npx tabsmith-lint ./my-extension --assets ./store-assets            # also check screenshots and promo tiles
+npx tabsmith-lint ./my-extension --previous-version 1.2.0,1.3.0     # flag a version not higher than those published
 ```
 
 Exit codes: `0` pass · `1` needs fixes · `2` high rejection risk · `3` tool error.
@@ -82,7 +84,7 @@ steps:
 ```
 
 Or use the composite action in this repository (inputs: `path`, `format`, `fail-on`,
-`output`, `version`, and from v0.10.0 `listing`; it runs `npx tabsmith-lint@<version>`
+`output`, `version`, and from v0.10.0 `listing` (plus `assets` and `previous-version` from v0.13.0); it runs `npx tabsmith-lint@<version>`
 with telemetry off):
 
 ```yaml
@@ -146,8 +148,8 @@ exists, leave the severity at `fix`.
 
 ## Status
 
-Chrome-only, directory or `.zip`/`.crx` input, 22 rules (PERM001-005, PRIV001, MV3001-005, FUNC001-003,
-SEC001, DNR001, OBF001, PKG001-003, META002, META004).
+Chrome-only, directory or `.zip`/`.crx` input, 26 rules (PERM001-005, PRIV001, MV3001-005, FUNC001-003,
+SEC001, DNR001, OBF001, PKG001-003, META001-006).
 
 MV3001 (remotely hosted code, `reject`) covers HTML `<script src="https://…">`, remote
 `import`/`import()`, remote `importScripts()`, a remote `src` set on a
@@ -206,6 +208,8 @@ bare-list `info` is skipped when the list follows a functional heading, such as
 "templates (…)" or "recognized in …". `Tags:`/`Keywords:`/`Search terms:` blocks and lists
 of 3+ third-party product names stay `fix`, even under such a heading.
 
+META001, META003, META005 and META006 (listing assets, since v0.13.0) are `info` or `fix`, never `reject`: listing assets do not stop an extension loading, and 161 of the 312 corpus manifests declare no icons. META001 checks the 128x128 PNG store icon: `fix` when `icons` is declared but has no `"128"` entry, or the `"128"` image is not a PNG or is not 128x128; `info` when no `icons` are declared at all (an icon can also be set in the Developer Dashboard). META003 is `info` when an icon declared for another size (16, 32, 48, ...) is not that many pixels square. META005 is `fix` when the manifest `version` is not 1 to 4 dot-separated integers, each 0 to 65535, without leading zeros and not all zero, and, with `--previous-version <v[,v...]>` (repeatable), when it is not strictly greater than every version given (the store requires a higher version than the published one, and after a rollback higher than every version it has seen). META006 runs only with `--assets <dir>`, a folder of store listing images (one subfolder per locale for localized screenshots): `fix` for a screenshot that is not 1280x800 or 640x400, more than 5 screenshots in one locale group, or no screenshots at all; `info` for a screenshot with transparency, a missing 440x280 small promo tile, or a folder with no images. Icon dimensions are read from the image header, including inside `.zip`/`.crx` input. Measured on the corpus (312 manifests, 303 analyzed): META001 161 `info` (no icons declared) and 11 `fix`, META003 16 `info`, META005 0; one verdict changed, `api-samples/tabs/zoom` (icons declared for 16 and 48 only, no 128) from pass to needs fixes.
+
 PRIV001 (privacy disclosure hints, Purple Argon) is `info` only and never changes the verdict
 or the exit code. From January 2027 every Chrome Web Store submission and update must select
 either "I do not collect any user data" or at least one data-collection category, and give a
@@ -241,7 +245,7 @@ Measured: 0 `reject`/`fix` findings on the 26 localized extensions in the Google
 (including `_archive`) and the 7 release extensions; 5 `info` findings for incomplete
 translations (SponsorBlock, Stylus, FastForward and two archived samples). The archived
 `news_i18n` sample's Spanish file uses `\xHH` escapes, which Chrome accepts, so it is not
-flagged.
+flagged. Since v0.13.0 FUNC003 also reports, at `reject`, a `__MSG_key__` placeholder in `content_scripts` `matches` or `exclude_matches`, in `storage.managed_schema` or in a `theme.images` path, whether or not the key is defined: Chrome 156 does not substitute placeholders in those fields (checked by loading each case unpacked, defined and undefined), uses the literal text, and refuses to load the extension. A normal localized `name` and `description` is not affected. Measured: 0 new FUNC003 findings on the corpus.
 
 OBF001 (obfuscated code, Red Titanium, `fix`) looks for fingerprints that minifiers
 never produce: `_0x`-style hexadecimal identifiers in quantity, javascript-obfuscator's
@@ -296,9 +300,13 @@ Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 | <a id="rule-dnr001"></a>DNR001 | A declarativeNetRequest rule redirects top-level page loads (`main_frame`) to a different site. |
 | <a id="rule-func001"></a>FUNC001 | A file referenced by manifest.json is missing or points outside the package. |
 | <a id="rule-func002"></a>FUNC002 | A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems). |
-| <a id="rule-func003"></a>FUNC003 | Broken `_locales` / `default_locale` / `__MSG_` setup that stops Chrome loading the extension (missing translations in other locales as info). |
+| <a id="rule-func003"></a>FUNC003 | Broken `_locales` / `default_locale` / `__MSG_` setup that stops Chrome loading the extension (missing translations in other locales as info), including `__MSG_` placeholders in content script match patterns, `storage.managed_schema` and theme images. |
+| <a id="rule-meta001"></a>META001 | The 128x128 PNG store icon is not declared, is not a PNG, or is not 128x128 (info when no icons are declared; never reject). |
 | <a id="rule-meta002"></a>META002 | The manifest name is longer than 75 characters or the description longer than 132 (literal or default locale; other locales as info). |
+| <a id="rule-meta003"></a>META003 | An icon declared for another size (16, 32, 48, ...) is not that many pixels square (info). |
 | <a id="rule-meta004"></a>META004 | The name, description or `--listing` text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam, Yellow Argon). |
+| <a id="rule-meta005"></a>META005 | The manifest version is not 1-4 dot-separated integers 0-65535, or is not higher than `--previous-version` (fix). |
+| <a id="rule-meta006"></a>META006 | With `--assets`: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, and a missing 440x280 small promo tile (fix or info). |
 | <a id="rule-mv3001"></a>MV3001 | Remotely hosted code is loaded (remote `<script src>`, import, importScripts, injected script, or chrome.scripting files). |
 | <a id="rule-mv3002"></a>MV3002 | Strings are executed as code (eval, new Function, string timers). |
 | <a id="rule-mv3003"></a>MV3003 | The manifest is Manifest V2, which the Chrome Web Store no longer accepts. |

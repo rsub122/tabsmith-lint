@@ -35,6 +35,10 @@ export interface AnalyzeOptions {
   inputPath?: string;
   /** store-listing text (--listing): checked by META004 and used by DNR001's disclosure check */
   listing?: ListingText;
+  /** previously published versions (--previous-version), checked by META005 */
+  previousVersions?: string[];
+  /** folder of store screenshots and promo tiles (--assets), checked by META006 */
+  assets?: { dir: string };
 }
 
 /** CLI entry point: a directory, or a .zip/.crx exactly as uploaded to the
@@ -108,6 +112,8 @@ export function analyze(rootDir: string, options: AnalyzeOptions): LintReport {
     locales: loadLocales(rootDir),
     localeTree: loadLocaleTree(rootDir),
     ...(options.listing ? { listing: options.listing } : {}),
+    ...(options.previousVersions?.length ? { previousVersions: options.previousVersions } : {}),
+    ...(options.assets ? { assets: options.assets } : {}),
     ...(options.package ? { package: options.package } : {}),
   };
 

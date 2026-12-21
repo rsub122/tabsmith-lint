@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2026-12-21
+
+### Added
+- **META001, META003, META005 listing-asset checks, `info` or `fix`, never `reject`.**
+  META001 checks the 128x128 PNG store icon: `fix` when `icons` is declared without a
+  `"128"` entry, or the `"128"` image is not a PNG or not 128x128; `info` when no icons
+  are declared. META003 (`info`) flags an icon declared for another size (16, 32, 48, ...)
+  that is not that many pixels square. META005 (`fix`) flags a manifest `version` that is
+  not 1-4 dot-separated integers 0-65535, and, with the new `--previous-version <v[,v...]>`,
+  a version that is not strictly higher than every version given. Icon dimensions are read
+  from the image header, including in `.zip`/`.crx` input (images are now extracted from
+  archives; other binaries stay placeholders).
+- **META006 store listing images, only with the new `--assets <dir>`:** screenshots that
+  are not 1280x800 or 640x400, more than 5 screenshots in one locale group, or no
+  screenshots (`fix`); screenshots with transparency, a missing 440x280 small promo tile,
+  or a folder without images (`info`). Never `reject`.
+- **FUNC003 gaps closed.** A `__MSG_key__` placeholder in `content_scripts` `matches` or
+  `exclude_matches`, in `storage.managed_schema` or in a `theme.images` path is now
+  `reject`, whether or not the key is defined. Chrome 156 does not substitute placeholders
+  in those fields, uses the literal text and refuses to load the extension (checked by
+  loading each case unpacked, defined and undefined). A normal localized `name` and
+  `description` is unaffected.
+- Corpus (312 manifests, 303 analyzed): 188 new findings in 182 extensions (META001 161
+  `info` and 11 `fix`, META003 16 `info`, META005 0, FUNC003 0 new). No new `reject`. One
+  verdict changed: `api-samples/tabs/zoom` (icons declared for 16 and 48 only, no 128)
+  from pass to needs fixes.
+- 26 rules (was 22). The composite action gains optional `assets` and
+  `previous-version` inputs.
+
 ## [0.12.0] - 2026-12-17
 
 ### Added

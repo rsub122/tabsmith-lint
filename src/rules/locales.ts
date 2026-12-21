@@ -278,4 +278,42 @@ function localesIntegrity(model: ExtensionModel): Finding[] {
   return out;
 }
 
-export const localeRules = [localesIntegrity];
+// FUNC003 follow-up (v0.13.0): __MSG_ placeholders in manifest fields that Chrome
+// does NOT localize. Chrome only substitutes placeholders in the fields listed in
+// extension_l10n_util::LocalizeManifest (name, description, titles, ...). In
+// content_scripts matches / exclude_matches, storage.managed_schema and
+// theme.images the text "__MSG_key__" is used literally, so Chrome fails to load
+// the extension whether or not the key is defined (checked with Chrome 156:
+// "Invalid value for 'content_scripts[0].matches[0]': Missing scheme separator.",
+// "File does not exist: .../__MSG_nope__.json", "Could not load '__MSG_nope__.png'
+// for theme.", for both defined and undefined keys).
+function unlocalizedPlaceholders(model: ExtensionModel): Finding[] {
+  const m = model.manifest as any;
+  const refs: Ref[] = [];
+  const add = (field: string, v: unknown) => { if (typeof v === "string" && messageRefs(v).length) refs.push({ field, value: v }); };
+  if (Array.isArray(m.content_scripts)) {
+    m.content_scripts.forEach((cs: any, i: number) => {
+      for (const k of ["matches", "exclude_matches"]) {
+        if (Array.isArray(cs?.[k])) cs[k].forEach((p: unknown, j: number) => add(`content_scripts[${i}].${k}[${j}]`, p));
+      }
+    });
+  }
+  add("storage.managed_schema", m.storage?.managed_schema);
+  if (m.theme?.images && typeof m.theme.images === "object" && !Array.isArray(m.theme.images)) {
+    for (const [k, v] of Object.entries(m.theme.images)) add(`theme.images.${k}`, v);
+  }
+  const whereIs = (field: string) =>
+    field.startsWith("content_scripts") ? "content script match patterns"
+    : field === "storage.managed_schema" ? "the managed storage schema file path"
+    : "theme image file paths";
+  return refs.map(({ field, value }) => {
+    const key = messageRefs(value)[0];
+    const ln = findLine(model.manifestRaw, value);
+    return finding("reject", `${field} uses the __MSG_${key}__ placeholder, which Chrome does not substitute there`,
+      `"${field}" is "${value}". Chrome only replaces __MSG_ placeholders in localized text fields (name, description, titles, ...), not in ${whereIs(field)}, so it uses the literal text "__MSG_${key}__" there, whether or not "${key}" is defined, and refuses to load the extension.`,
+      { file: "manifest.json", ...(ln ? { line: ln } : {}), fixHint: `Write the real value in "${field}" instead of a __MSG_ placeholder.` });
+  });
+}
+
+const localesIntegrityBase = localesIntegrity;
+export const localeRules = [(model: ExtensionModel) => [...localesIntegrityBase(model), ...unlocalizedPlaceholders(model)]];

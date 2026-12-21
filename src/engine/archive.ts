@@ -192,10 +192,15 @@ function readEntryData(fd: number, e: ArchiveEntry): Buffer {
   throw new ManifestError(`Unsupported zip compression method ${e.method} (${e.relPath})`);
 }
 
-/** Files whose CONTENT the engine reads; everything else (images, fonts, wasm…)
+/** Files whose CONTENT the engine reads; everything else (fonts, wasm…)
  *  is materialized as an empty placeholder so existence checks still work. */
 const CONTENT_EXT = /\.(js|mjs|cjs|ts|tsx|jsx|html?|json)$/i;
 /** Per-file and total caps on extracted content, a guard against zip bombs. */
+/** Image files are extracted too (from v0.13.0) so the listing-asset rules
+ *  (META001/META003) can read icon dimensions from .zip/.crx input. */
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+/** Per-image cap: icons are small; anything larger is left as a placeholder. */
+export const MAX_IMAGE_BYTES = 16 * 1024 * 1024;
 export const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 512 * 1024 * 1024;
 
@@ -229,7 +234,9 @@ export function extractArchive(path: string): ExtractedArchive {
       const abs = join(dir, ...e.relPath.split("/"));
       mkdirSync(dirname(abs), { recursive: true });
       let data: Buffer = Buffer.alloc(0);
-      if (!e.symlink && CONTENT_EXT.test(e.relPath) && e.size <= MAX_ENTRY_BYTES) {
+      const wantContent = CONTENT_EXT.test(e.relPath) && e.size <= MAX_ENTRY_BYTES;
+      const wantImage = IMAGE_EXT.test(e.relPath) && e.size <= MAX_IMAGE_BYTES;
+      if (!e.symlink && (wantContent || wantImage)) {
         total += e.size;
         if (total > MAX_TOTAL_BYTES) throw new ManifestError("Archive expands to more than 512 MiB of code/JSON; refusing to extract");
         data = readEntryData(fd, e);

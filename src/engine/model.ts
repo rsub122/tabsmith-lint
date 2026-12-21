@@ -154,6 +154,10 @@ export interface ExtensionModel {
   localeTree: LocaleTree;
   /** Store-listing text passed with --listing (the detailed description), if any. */
   listing?: ListingText;
+  /** Previously published versions passed with --previous-version (META005). */
+  previousVersions?: string[];
+  /** Folder of store screenshots / promo tiles passed with --assets (META006). */
+  assets?: { dir: string };
   /** Set only when the input was a .zip/.crx: what actually ships. */
   package?: PackageInfo;
 }

@@ -35,7 +35,29 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
             "severity": "reject",
           },
           "ruleId": "MV3001",
-          "ruleIndex": 6,
+          "ruleIndex": 10,
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fixtures/remote-script/manifest.json",
+                  "uriBaseId": "%SRCROOT%",
+                },
+              },
+            },
+          ],
+          "message": {
+            "text": "No icons declared: the store needs a 128x128 icon. manifest.json has no "icons". The Chrome Web Store requires a 128x128 PNG extension icon in the uploaded package. This is only a reminder: an icon can also be set in the Developer Dashboard. Fix: Add "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" } with a 128x128 PNG.",
+          },
+          "properties": {
+            "confidence": "high",
+            "severity": "info",
+          },
+          "ruleId": "META001",
+          "ruleIndex": 4,
         },
       ],
       "tool": {
@@ -104,6 +126,20 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
               },
             },
             {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-meta001",
+              "id": "META001",
+              "name": "StoreIcon128",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The 128x128 PNG store icon is not declared, is not a PNG, or is not 128x128 (info when no icons are declared).",
+              },
+            },
+            {
               "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-meta002",
               "id": "META002",
               "name": "ListingFieldTooLong",
@@ -115,6 +151,20 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
               },
               "shortDescription": {
                 "text": "The manifest name is longer than 75 characters or the description longer than 132 (literal or default locale; other locales as info).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-meta003",
+              "id": "META003",
+              "name": "IconSizeMismatch",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "An icon declared for another size (16, 32, 48, ...) is not that many pixels square.",
               },
             },
             {
@@ -130,6 +180,34 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
               },
               "shortDescription": {
                 "text": "The name, description or listing text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-meta005",
+              "id": "META005",
+              "name": "ManifestVersion",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The manifest version is not 1-4 dot-separated integers 0-65535, or is not higher than --previous-version.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-meta006",
+              "id": "META006",
+              "name": "StoreListingAssets",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "With --assets: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, and a missing 440x280 small promo tile.",
               },
             },
             {

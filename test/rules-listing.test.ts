@@ -243,7 +243,9 @@ Tags: translate, translator`);
   it("an ordinary descriptive listing has no META findings", () => {
     const listing = `Tab Helper groups your open tabs by site so you can find things faster.\n\nFeatures:\n- One click to group tabs\n- Restore a closed group\n\nNo data leaves your browser.`;
     const r = lint({ "manifest.json": manifest({ description: "Group open tabs by site." }) }, listing);
-    expect(r.findings.filter((f) => f.ruleId.startsWith("META"))).toEqual([]);
+    // META001 reports "no icons declared" (info) for this manifest, which has none.
+    expect(r.findings.filter((f) => f.ruleId.startsWith("META") && f.ruleId !== "META001")).toEqual([]);
+    expect(r.findings.filter((f) => f.ruleId === "META001").map((f) => f.severity)).toEqual(["info"]);
   });
 });
 
