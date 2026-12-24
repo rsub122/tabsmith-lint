@@ -35,7 +35,7 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
             "severity": "reject",
           },
           "ruleId": "MV3001",
-          "ruleIndex": 10,
+          "ruleIndex": 15,
         },
         {
           "level": "note",
@@ -57,7 +57,7 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
             "severity": "info",
           },
           "ruleId": "META001",
-          "ruleIndex": 4,
+          "ruleIndex": 9,
         },
       ],
       "tool": {
@@ -65,6 +65,76 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
           "informationUri": "https://github.com/rsub122/tabsmith-lint",
           "name": "tabsmith-lint",
           "rules": [
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-compat001",
+              "id": "COMPAT001",
+              "name": "BlobPopupUrl",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The action popup is a blob: or filesystem: URL, which Chrome 158+ rejects.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-compat002",
+              "id": "COMPAT002",
+              "name": "DnrResponseHeaderValueHostAccess",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "A declarativeNetRequest rule matches on response header values of a header other than the CORS-safelisted response headers or Content-Encoding, for requests the extension may not have host access to (skipped since Chrome 158).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-compat003",
+              "id": "COMPAT003",
+              "name": "FaviconNotWebAccessible",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "web_accessible_resources uses a blanket "*" while the extension loads /_favicon/, without declaring "_favicon/*" (Chrome 158+).",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-compat004",
+              "id": "COMPAT004",
+              "name": "DnrHiddenResponseHeader",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "A declarativeNetRequest modifyHeaders rule targets a response header Chrome hides on accounts.google.com, which Chrome 156+ drops silently.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-compat005",
+              "id": "COMPAT005",
+              "name": "WithheldHostExtensionInitiator",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "optional_host_permissions is used with declarativeNetRequest header/redirect rules or webRequest listeners, which stop matching extension-initiated requests to withheld hosts from Chrome 160 (stable Jan 5, 2027).",
+              },
+            },
             {
               "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-dnr001",
               "id": "DNR001",
@@ -385,6 +455,20 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
               },
               "shortDescription": {
                 "text": "Broad host access (<all_urls>, *://*/*) is requested.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-perm006",
+              "id": "PERM006",
+              "name": "MimeTypesHandlerWarning",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "The manifest sets mime_types_handler (or mime_types), for which Chrome shows a PDF permission warning (info).",
               },
             },
             {

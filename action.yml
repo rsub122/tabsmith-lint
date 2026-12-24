@@ -36,7 +36,7 @@ inputs:
   version:
     description: tabsmith-lint version to run from npm.
     required: false
-    default: "0.13.0"
+    default: "0.14.0"
 runs:
   using: composite
   steps:

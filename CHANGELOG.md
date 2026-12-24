@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.0] - 2026-12-24
+
+### Added
+- **COMPAT001-005 Chrome compatibility checks, `fix` or `info`, never `reject`.** These flag
+  silent breaks and behavior changes in recent Chrome versions, not Chrome Web Store policy
+  violations. COMPAT001 (`fix`): the action popup (`default_popup`, or a literal `popup` in
+  `action.setPopup()`) is a `blob:` or `filesystem:` URL, which Chrome 158+ rejects.
+  COMPAT002 (`fix`): a declarativeNetRequest rule matches on response header values of a
+  header other than the CORS-safelisted response headers or Content-Encoding, for requests
+  the extension may not have host access to; since Chrome 158 such rules are skipped for
+  requests without host access. COMPAT003 (`fix`): `web_accessible_resources` uses a
+  blanket `*` while a content script loads the extension's `/_favicon/` URL, without
+  declaring `_favicon/*` (Chrome 158+). COMPAT004 (`fix`): a declarativeNetRequest
+  `modifyHeaders` rule targets `X-Chrome-ID-Consistency-Response` or
+  `X-Chrome-Manage-Accounts`, which Chrome hides on accounts.google.com and drops silently
+  (Chrome 156+ / 157+). COMPAT005 (`info`): `optional_host_permissions` is used together
+  with a declarativeNetRequest `modifyHeaders` or `redirect` rule or a webRequest listener;
+  from Chrome 160 (stable Jan 5, 2027) these stop matching requests the extension itself
+  initiates wherever the user withheld the target host.
+- **PERM006 `mime_types_handler` PDF permission warning, `info` only.** Flags a manifest
+  that sets `mime_types_handler` (or the older `mime_types`). Chrome shows a "Read and
+  display PDF files" permission warning for these extensions and disabled existing installs
+  until users accepted it; Google confirmed on Dec 22, 2026 that this is intentional.
+- Corpus (312 manifests, 303 analyzed): 0 new findings from COMPAT001-005 or PERM006, no
+  verdict changes.
+- 32 rules (was 26).
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

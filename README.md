@@ -33,6 +33,7 @@ Chrome reviewers flag:
 | Listing metadata / listing assets | Manifest `name` over 75 / `description` over 132 characters; store icon, icon sizes, version format, screenshots and promo tiles (info or fix, never reject) | META002, META001, META003, META005, META006 |
 | Upload / package hygiene | Secrets, `.git`, `node_modules` etc. in the zip; 2 GB limit; leftover `"key"` | PKG001, PKG003, PKG002 |
 | Purple Argon | Inaccurate privacy declarations (info-only checklist of what the package does) | PRIV001 |
+| Chrome compatibility | Silent breaks and behavior changes in recent Chrome versions: blob:/filesystem: popups, DNR response-header value matching without host access, `_favicon` under a `"*"` web-accessible resource, hidden Gaia response headers, withheld hosts for extension-initiated requests; `mime_types_handler` PDF permission warning (fix or info, never reject) | COMPAT001-005, PERM006 |
 
 ```bash
 npx tabsmith-lint ./my-extension
@@ -148,8 +149,8 @@ exists, leave the severity at `fix`.
 
 ## Status
 
-Chrome-only, directory or `.zip`/`.crx` input, 26 rules (PERM001-005, PRIV001, MV3001-005, FUNC001-003,
-SEC001, DNR001, OBF001, PKG001-003, META001-006).
+Chrome-only, directory or `.zip`/`.crx` input, 32 rules (PERM001-006, PRIV001, MV3001-005, FUNC001-003,
+SEC001, DNR001, OBF001, PKG001-003, META001-006, COMPAT001-005).
 
 MV3001 (remotely hosted code, `reject`) covers HTML `<script src="https://…">`, remote
 `import`/`import()`, remote `importScripts()`, a remote `src` set on a
@@ -291,12 +292,19 @@ at `fix` severity, not `reject` — a static linter can't always tell a real pro
 a sandboxed or unreachable one, so they surface for you to verify rather than condemn.
 Each is gated behind a single severity constant for later promotion.
 
+COMPAT001-005 (Chrome compatibility, since v0.14.0) flag silent breaks and behavior changes in recent Chrome versions. None of them is a Chrome Web Store policy violation, so they are `fix` or `info`, never `reject`. COMPAT001 (`fix`): `action.default_popup` (and MV2 `browser_action`/`page_action`) or a literal `popup` passed to `action.setPopup()` is a `blob:` or `filesystem:` URL. Since Chrome 158 (stable Nov 17, 2026) popup URLs must use the chrome-extension scheme, so these popups are rejected and a manifest popup makes the extension fail to load. COMPAT002 (`fix`): a declarativeNetRequest rule (static rulesets, or literal rules in `updateDynamicRules`/`updateSessionRules`) matches on the values of a response header (`values`/`excludedValues` in `condition.responseHeaders` or `excludedResponseHeaders`) other than the CORS-safelisted response headers (Cache-Control, Content-Language, Content-Length, Content-Type, Expires, Last-Modified, Pragma) or Content-Encoding, and the extension may not have host access to the requests the rule matches. Since Chrome 158 such rules are skipped for requests the extension has no host access to. It stays quiet when the extension has broad host access (`<all_urls>`, `*://*/*`), when the rule is limited by `requestDomains` or an anchored `urlFilter` to hosts the granted host permissions cover, when the rule only checks whether a header is present, and when the extension has some host access but the rule's host scope cannot be read. COMPAT003 (`fix`): `web_accessible_resources` has a blanket wildcard (`*`, `/*`, `/**`) and a content script (manifest, dynamically registered, or injected with `executeScript`, plus the modules and CSS they load) uses the extension's `/_favicon/` URL, without `_favicon` being declared explicitly. Since Chrome 158 blanket wildcards no longer expose generated paths such as `_favicon`; extension pages can still load it. COMPAT004 (`fix`): a declarativeNetRequest `modifyHeaders` rule targets the response header `X-Chrome-ID-Consistency-Response` (or `X-Chrome-Manage-Accounts`, unless the rule is limited to hosts other than `accounts.google.com`). Since Chrome 156 (157 for `X-Chrome-Manage-Accounts`) Chrome hides these headers on accounts.google.com and drops such modifications silently. COMPAT005 (`info`): the manifest uses `optional_host_permissions` together with a declarativeNetRequest `modifyHeaders` or `redirect` rule or a webRequest listener. From Chrome 160 (stable Jan 5, 2027) these stop matching requests the extension itself initiates wherever the user withheld the target host, with no error. PERM006 (`info`, since v0.14.0): the manifest sets `mime_types_handler` (or the older `mime_types`). Chrome shows a "Read and display PDF files" permission warning for these extensions and disabled existing installs until users accepted it; Google confirmed on Dec 22, 2026 that this is intentional. Measured on the corpus (312 manifests, 303 analyzed): 0 new findings from COMPAT001-005 or PERM006, no verdict changes.
+
 ## Rules
 
 Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 
 | Rule | What it flags |
 |---|---|
+| <a id="rule-compat001"></a>COMPAT001 | The action popup is a `blob:` or `filesystem:` URL, which Chrome 158+ rejects (fix). |
+| <a id="rule-compat002"></a>COMPAT002 | A declarativeNetRequest rule matches on response header values of a header other than the CORS-safelisted response headers or Content-Encoding, for requests the extension may not have host access to (skipped since Chrome 158; fix). |
+| <a id="rule-compat003"></a>COMPAT003 | `web_accessible_resources` uses a blanket `*` while a content script loads `/_favicon/`, without declaring `_favicon/*` (Chrome 158+; fix). |
+| <a id="rule-compat004"></a>COMPAT004 | A declarativeNetRequest `modifyHeaders` rule targets a response header Chrome hides on accounts.google.com, which Chrome 156+ drops silently (fix). |
+| <a id="rule-compat005"></a>COMPAT005 | `optional_host_permissions` is used with declarativeNetRequest header/redirect rules or webRequest listeners, which stop matching extension-initiated requests to withheld hosts from Chrome 160 (stable Jan 5, 2027; info). |
 | <a id="rule-dnr001"></a>DNR001 | A declarativeNetRequest rule redirects top-level page loads (`main_frame`) to a different site. |
 | <a id="rule-func001"></a>FUNC001 | A file referenced by manifest.json is missing or points outside the package. |
 | <a id="rule-func002"></a>FUNC002 | A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems). |
@@ -319,6 +327,7 @@ Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 | <a id="rule-perm003"></a>PERM003 | "activeTab" is redundant with broad host permissions. |
 | <a id="rule-perm004"></a>PERM004 | "tabs" is redundant with broad host permissions. |
 | <a id="rule-perm005"></a>PERM005 | Broad host access (`<all_urls>`, `*://*/*`) is requested. |
+| <a id="rule-perm006"></a>PERM006 | The manifest sets `mime_types_handler` (or `mime_types`), for which Chrome shows a "Read and display PDF files" permission warning (info). |
 | <a id="rule-priv001"></a>PRIV001 | Info-only privacy checklist: analytics/telemetry, page URLs or content read alongside network requests, bundled analytics libraries, plain `http://` or data in request URLs, Web Push, and a `--listing` text without a privacy policy. |
 | <a id="rule-pkg001"></a>PKG001 | The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths). |
 | <a id="rule-pkg002"></a>PKG002 | manifest.json sets "key", a development-only field. |

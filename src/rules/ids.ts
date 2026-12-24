@@ -2,13 +2,14 @@
  *  validate --ignore so a typo fails loudly instead of silently ignoring nothing.
  *  test/ci-options.test.ts checks this list against the rule sources. */
 export const KNOWN_RULE_IDS: readonly string[] = [
+  "COMPAT001", "COMPAT002", "COMPAT003", "COMPAT004", "COMPAT005",
   "DNR001",
   "FUNC001", "FUNC002", "FUNC003",
   "META001", "META002", "META003", "META004", "META005", "META006",
   "MV3001", "MV3002", "MV3003", "MV3004", "MV3005",
   "OBF001",
   "PARSE",
-  "PERM001", "PERM002", "PERM003", "PERM004", "PERM005", "PRIV001",
+  "PERM001", "PERM002", "PERM003", "PERM004", "PERM005", "PERM006", "PRIV001",
   "PKG001", "PKG002", "PKG003",
   "SEC001",
 ];
@@ -26,6 +27,11 @@ export interface RuleInfo {
  *  test/sarif.test.ts checks it has exactly the KNOWN_RULE_IDS and that the README
  *  carries a `rule-<id>` anchor for each, which is what helpUri points at. */
 export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
+  COMPAT002: { name: "DnrResponseHeaderValueHostAccess", shortDescription: "A declarativeNetRequest rule matches on response header values of a header other than the CORS-safelisted response headers or Content-Encoding, for requests the extension may not have host access to (skipped since Chrome 158)." },
+  COMPAT001: { name: "BlobPopupUrl", shortDescription: "The action popup is a blob: or filesystem: URL, which Chrome 158+ rejects." },
+  COMPAT003: { name: "FaviconNotWebAccessible", shortDescription: 'web_accessible_resources uses a blanket "*" while the extension loads /_favicon/, without declaring "_favicon/*" (Chrome 158+).' },
+  COMPAT004: { name: "DnrHiddenResponseHeader", shortDescription: "A declarativeNetRequest modifyHeaders rule targets a response header Chrome hides on accounts.google.com, which Chrome 156+ drops silently." },
+  COMPAT005: { name: "WithheldHostExtensionInitiator", shortDescription: "optional_host_permissions is used with declarativeNetRequest header/redirect rules or webRequest listeners, which stop matching extension-initiated requests to withheld hosts from Chrome 160 (stable Jan 5, 2027)." },
   DNR001: { name: "DnrTopLevelRedirect", shortDescription: "A declarativeNetRequest rule redirects top-level page loads (main_frame) to a different site.", chromeViolation: "Misleading or Unexpected Behavior" },
   FUNC001: { name: "MissingManifestFile", shortDescription: "A file referenced by manifest.json is missing or points outside the package.", chromeViolation: "Yellow Magnesium" },
   FUNC002: { name: "CaseMismatch", shortDescription: "A manifest file reference differs only by letter case from the file on disk (breaks on case-sensitive systems).", chromeViolation: "Yellow Magnesium" },
@@ -49,6 +55,7 @@ export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
   PERM004: { name: "RedundantTabs", shortDescription: "\"tabs\" is redundant with broad host permissions.", chromeViolation: "Purple Potassium" },
   PERM005: { name: "BroadHostAccess", shortDescription: "Broad host access (<all_urls>, *://*/*) is requested.", chromeViolation: "Purple Potassium" },
   PRIV001: { name: "PrivacyDisclosureHints", shortDescription: "Info-only privacy checklist: analytics/telemetry, page URLs or content read alongside network requests, bundled analytics libraries, plain http:// or data in request URLs, Web Push, and a --listing text without a privacy policy.", chromeViolation: "Purple Argon" },
+  PERM006: { name: "MimeTypesHandlerWarning", shortDescription: "The manifest sets mime_types_handler (or mime_types), for which Chrome shows a PDF permission warning (info)." },
   PKG001: { name: "FilesThatShouldNotShip", shortDescription: "The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths)." },
   PKG002: { name: "ManifestKey", shortDescription: "manifest.json sets \"key\", a development-only field." },
   PKG003: { name: "PackageSizeLimit", shortDescription: "The package exceeds, or is close to, the Chrome Web Store 2 GB limit." },
