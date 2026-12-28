@@ -162,8 +162,13 @@ export function compat002(model: ExtensionModel): Finding[] {
   // well as MV2, and MV2 optional hosts live in "optional_permissions".
   const granted = [...strs(m.host_permissions), ...strs(m.permissions)]
     .map(parseHostPattern).filter((x): x is HostPattern | "all" => x !== undefined);
-  const optional = [...strs(m.optional_host_permissions), ...(m.manifest_version === 2 ? strs(m.optional_permissions) : [])]
-    .map(parseHostPattern).filter((x): x is HostPattern | "all" => x !== undefined);
+  const optionalHostKey = strs(m.optional_host_permissions);
+  // MV2 optional hosts live in "optional_permissions"; name that key in the message.
+  const mv2OptionalKey = m.manifest_version === 2 ? strs(m.optional_permissions) : [];
+  const hostPatterns = (list: string[]) => list.map(parseHostPattern).filter((x): x is HostPattern | "all" => x !== undefined);
+  const optional = hostPatterns([...optionalHostKey, ...mv2OptionalKey]);
+  const optionalMv2Only = hostPatterns(optionalHostKey).length === 0 && hostPatterns(mv2OptionalKey).length > 0;
+  const optionalKeyName = optionalMv2Only ? "optional_permissions" : "optional_host_permissions";
   if (granted.some((p) => p === "all" || (p.host === "" && p.subdomains))) return [];
   const out: Finding[] = [];
   for (const src of collectDnrRuleSources(model)) {
@@ -176,8 +181,9 @@ export function compat002(model: ExtensionModel): Finding[] {
       // Provably covered: every host the rule can match is granted at install.
       if (hosts && hosts.length && hosts.every((h) => granted.some((p) => patternCoversHost(p, h)))) continue;
       const withheld = hosts && hosts.length ? hosts.some((h) => optional.some((p) => patternCoversHost(p, h))) : optional.length > 0;
-      if (granted.length > 0 && !hosts && !withheld) {
-        // Partial host access and an unreadable scope: cannot tell. Stay quiet.
+      if (granted.length > 0 && !hosts) {
+        // Partial host access and an unreadable scope: cannot tell. Stay quiet,
+        // whether or not the manifest also declares optional hosts.
         continue;
       }
       const id = rule.id !== undefined ? " " + rule.id : "";
@@ -185,7 +191,7 @@ export function compat002(model: ExtensionModel): Finding[] {
       const why = granted.length === 0 && optional.length === 0
         ? "the extension has no host permissions"
         : withheld && granted.length === 0
-          ? "the extension relies on optional_host_permissions, which users can withhold"
+          ? "the extension relies on " + optionalKeyName + ", which users can withhold"
           : "the rule can match hosts outside the extension's granted host permissions";
       out.push({
         ruleId: "COMPAT002",

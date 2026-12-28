@@ -29,7 +29,7 @@ export interface RuleInfo {
 export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
   COMPAT002: { name: "DnrResponseHeaderValueHostAccess", shortDescription: "A declarativeNetRequest rule matches on response header values of a header other than the CORS-safelisted response headers or Content-Encoding, for requests the extension may not have host access to (skipped since Chrome 158)." },
   COMPAT001: { name: "BlobPopupUrl", shortDescription: "The action popup is a blob: or filesystem: URL, which Chrome 158+ rejects." },
-  COMPAT003: { name: "FaviconNotWebAccessible", shortDescription: 'web_accessible_resources uses a blanket "*" while the extension loads /_favicon/, without declaring "_favicon/*" (Chrome 158+).' },
+  COMPAT003: { name: "FaviconNotWebAccessible", shortDescription: 'web_accessible_resources uses a blanket "*" while a content script loads /_favicon/, without declaring "_favicon/*" (Chrome 158+).' },
   COMPAT004: { name: "DnrHiddenResponseHeader", shortDescription: "A declarativeNetRequest modifyHeaders rule targets a response header Chrome hides on accounts.google.com, which Chrome 156+ drops silently." },
   COMPAT005: { name: "WithheldHostExtensionInitiator", shortDescription: "optional_host_permissions is used with declarativeNetRequest header/redirect rules or webRequest listeners, which stop matching extension-initiated requests to withheld hosts from Chrome 160 (stable Jan 5, 2027)." },
   DNR001: { name: "DnrTopLevelRedirect", shortDescription: "A declarativeNetRequest rule redirects top-level page loads (main_frame) to a different site.", chromeViolation: "Misleading or Unexpected Behavior" },

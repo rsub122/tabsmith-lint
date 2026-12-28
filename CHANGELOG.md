@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.1] - 2026-12-28
+
+### Fixed
+- **COMPAT002 consistency for unscoped rules.** A declarativeNetRequest rule that matches
+  on response header values and whose host scope cannot be read (`requestDomains` or an
+  anchored `urlFilter` absent) is now quiet whenever the extension has some granted host
+  access, whether or not the manifest also declares `optional_host_permissions` (or MV2
+  `optional_permissions` hosts). Before, the same unscoped rule was flagged when optional
+  hosts were declared and quiet when they were not. Rules limited to hosts outside the
+  granted host permissions are still flagged, and extensions with no granted host access
+  are unchanged.
+- **COMPAT002 names the MV2 key.** When the only optional hosts come from MV2
+  `optional_permissions`, the message now says "relies on `optional_permissions`" instead of
+  "relies on `optional_host_permissions`".
+- **COMPAT003 short description** now says a content script loads `/_favicon/`, matching
+  the implementation (which only checks content scripts) and the README.
+
 ## [0.14.0] - 2026-12-24
 
 ### Added

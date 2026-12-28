@@ -98,10 +98,45 @@ describe("COMPAT002 DNR response-header value matching without host access", () 
     const f = run(mv2({ optional_permissions: ["*://*.example.com/*"] }), "COMPAT002");
     expect(f).toHaveLength(1);
     expect(f[0].message).not.toContain("the extension has no host permissions");
-    expect(f[0].message).toContain("optional_host_permissions, which users can withhold");
+    expect(f[0].message).toContain("relies on optional_permissions, which users can withhold");
+    expect(f[0].message).not.toContain("optional_host_permissions");
     const g = run(mv2({ optional_permissions: ["tabs"] }), "COMPAT002");
     expect(g).toHaveLength(1);
     expect(g[0].message).toContain("the extension has no host permissions");
+  });
+  it("stays quiet for an unscoped rule with partial granted hosts, with or without optional hosts (consistency)", () => {
+    const unscoped = [valueRule("set-cookie")];
+    expect(run(ruleset({ host_permissions: ["https://*.example.com/*"] }, unscoped), "COMPAT002")).toHaveLength(0);
+    expect(run(ruleset({ host_permissions: ["https://*.example.com/*"], optional_host_permissions: ["https://*.other.test/*"] }, unscoped), "COMPAT002")).toHaveLength(0);
+    expect(run(ruleset({ permissions: ["declarativeNetRequest", "https://*.example.com/*"], optional_host_permissions: ["https://*.other.test/*"] }, unscoped), "COMPAT002")).toHaveLength(0);
+    expect(run(ruleset({ host_permissions: ["https://*.example.com/*"], optional_host_permissions: ["<all_urls>"] }, unscoped), "COMPAT002")).toHaveLength(0);
+    const mv2 = {
+      "manifest.json": { manifest_version: 2, name: "Compat", version: "1.0.0", permissions: ["declarativeNetRequest", "https://*.example.com/*"], optional_permissions: ["https://*.other.test/*"], declarative_net_request: { rule_resources: [{ id: "r", enabled: true, path: "rules.json" }] } },
+      "rules.json": JSON.stringify(unscoped),
+    };
+    expect(run(mv2, "COMPAT002")).toHaveLength(0);
+  });
+  it("still flags a scoped rule outside the granted hosts when optional hosts are declared", () => {
+    const partial = { host_permissions: ["https://*.example.com/*"], optional_host_permissions: ["https://*.other.test/*"] };
+    const opt = run(ruleset(partial, [valueRule("set-cookie", { requestDomains: ["other.test"] })]), "COMPAT002");
+    expect(opt).toHaveLength(1);
+    expect(opt[0].message).toContain("outside the extension's granted host permissions");
+    expect(run(ruleset(partial, [valueRule("set-cookie", { urlFilter: "||third.test/" })]), "COMPAT002")).toHaveLength(1);
+    expect(run(ruleset(partial, [valueRule("set-cookie", { requestDomains: ["api.example.com"] })]), "COMPAT002")).toHaveLength(0);
+  });
+  it("still flags an unscoped rule when host access is only optional, and names the MV3 key", () => {
+    const f = run(ruleset({ optional_host_permissions: ["https://*.other.test/*"] }, [valueRule("set-cookie")]), "COMPAT002");
+    expect(f).toHaveLength(1);
+    expect(f[0].message).toContain("relies on optional_host_permissions, which users can withhold");
+  });
+  it("names optional_host_permissions for MV2 when that key holds the optional hosts", () => {
+    const mv2 = {
+      "manifest.json": { manifest_version: 2, name: "Compat", version: "1.0.0", permissions: ["declarativeNetRequest"], optional_host_permissions: ["https://*.other.test/*"], declarative_net_request: { rule_resources: [{ id: "r", enabled: true, path: "rules.json" }] } },
+      "rules.json": JSON.stringify([valueRule("set-cookie")]),
+    };
+    const f = run(mv2, "COMPAT002");
+    expect(f).toHaveLength(1);
+    expect(f[0].message).toContain("relies on optional_host_permissions, which users can withhold");
   });
   it("reads literal dynamic rules", () => {
     const f = run({
@@ -140,6 +175,13 @@ describe("COMPAT003 blanket WAR wildcard no longer exposes _favicon", () => {
   it("does not flag when _favicon/* is declared explicitly, or without a blanket wildcard", () => {
     expect(run({ "manifest.json": base({ content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }], web_accessible_resources: war(["*", "_favicon/*"]) }), "content.js": fav }, "COMPAT003")).toHaveLength(0);
     expect(run({ "manifest.json": base({ content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }], web_accessible_resources: war(["images/*"]) }), "content.js": fav }, "COMPAT003")).toHaveLength(0);
+  });
+});
+
+describe("COMPAT003 rule metadata", () => {
+  it("describes the content-script-only check", async () => {
+    const { RULE_INFO } = await import("../src/rules/ids.js");
+    expect(RULE_INFO.COMPAT003.shortDescription).toContain("while a content script loads /_favicon/");
   });
 });
 

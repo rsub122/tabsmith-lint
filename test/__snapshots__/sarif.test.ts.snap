@@ -104,7 +104,7 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
                 ],
               },
               "shortDescription": {
-                "text": "web_accessible_resources uses a blanket "*" while the extension loads /_favicon/, without declaring "_favicon/*" (Chrome 158+).",
+                "text": "web_accessible_resources uses a blanket "*" while a content script loads /_favicon/, without declaring "_favicon/*" (Chrome 158+).",
               },
             },
             {
