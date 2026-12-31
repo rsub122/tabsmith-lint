@@ -24,8 +24,9 @@ import { readImageInfo, type ImageInfo } from "../engine/image-size.js";
 //  META006 — only with --assets <dir>: screenshots must be 1280x800 or 640x400,
 //            1 to 5 per locale group (each subfolder is one group); small promo
 //            tile 440x280, marquee 1400x560. `fix` for a wrong size or count,
-//            `info` for a screenshot with transparency (the images page states no
-//            no-alpha rule) and for a missing small promo tile.
+//            `fix` for a folder with no images, `info` for a screenshot with
+//            transparency (the images page states no no-alpha rule), a missing
+//            small promo tile, and a missing or wrongly sized marquee tile.
 
 const line = (model: ExtensionModel, needle: string) => {
   const l = findLine(model.manifestRaw, needle);
@@ -197,19 +198,30 @@ function meta006(model: ExtensionModel): Finding[] {
   const dims = (i: ImageInfo) => (i.width !== undefined ? `${i.width}x${i.height}` : `${i.format === "unknown" ? "unreadable" : i.format}, size unreadable`);
 
   if (!imgs.length) {
-    add("info", `No images found in --assets ${label}`,
-      `The --assets folder "${label}" has no PNG, JPEG, GIF or WebP images, so screenshots and promo tiles were not checked.`,
+    add("fix", `No images found in --assets ${label}`,
+      `The --assets folder "${label}" has no PNG, JPEG, GIF or WebP images, so screenshots and promo tiles were not checked. The Chrome Web Store requires at least 1 screenshot (1280x800 or 640x400).`,
       "Put the store screenshots (and promo tiles) in the folder, with one subfolder per locale if you have localized screenshots.");
     return out;
   }
 
   const groups = new Map<string, AssetImage[]>();
   let smallPromo = false;
+  let marquee = false;
+  let wrongMarquee = false;
   for (const im of imgs) {
     const name = `${label}/${im.rel}`;
     if (isSmallPromo(im.info)) { smallPromo = true; continue; }
-    if (isMarquee(im.info)) continue;
+    if (isMarquee(im.info)) { marquee = true; continue; }
     if (im.info.width === 128 && im.info.height === 128) continue; // a store icon copy
+    // A wrongly sized marquee is recognizable by its file name. Images that are
+    // valid screenshots keep their existing treatment.
+    if (!isShot(im.info) && basename(im.rel).toLowerCase().includes("marquee")) {
+      wrongMarquee = true;
+      add("info", "Marquee tile " + JSON.stringify(im.rel) + " is " + dims(im.info) + ", not 1400x560",
+        JSON.stringify(name) + " is " + dims(im.info) + ". The Chrome Web Store marquee promotional image must be 1400x560 pixels. It is optional.",
+        "Resize or re-export the marquee image at 1400x560, or remove the optional image.", name);
+      continue;
+    }
     if (!groups.has(im.group)) groups.set(im.group, []);
     groups.get(im.group)!.push(im);
     if (!isShot(im.info)) {
@@ -242,6 +254,12 @@ function meta006(model: ExtensionModel): Finding[] {
     add("info", "No 440x280 small promo tile in --assets",
       `The --assets folder "${label}" has no 440x280 small promotional image. It is optional, but extensions without one are shown after extensions that have one.`,
       "Add a 440x280 small promotional image.");
+  }
+
+  if (!marquee && !wrongMarquee) {
+    add("info", "No 1400x560 marquee promo tile in --assets",
+      "The --assets folder " + JSON.stringify(label) + " has no 1400x560 marquee promotional image. It is optional, but the extension cannot appear in the Chrome Web Store marquee without one.",
+      "Optionally add a 1400x560 marquee promotional image.");
   }
   return out;
 }

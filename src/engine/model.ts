@@ -158,6 +158,8 @@ export interface ExtensionModel {
   previousVersions?: string[];
   /** Folder of store screenshots / promo tiles passed with --assets (META006). */
   assets?: { dir: string };
+  /** package.json, shell scripts and GitHub workflows (PKG004), directory input only. */
+  releaseFiles?: VirtualFile[];
   /** Set only when the input was a .zip/.crx: what actually ships. */
   package?: PackageInfo;
 }

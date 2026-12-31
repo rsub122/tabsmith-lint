@@ -31,7 +31,7 @@ Chrome reviewers flag:
 | Misleading or unexpected behavior | DNR rules that redirect top-level page loads to a different site | DNR001 |
 | Yellow Argon | Keyword spam: `Tags:`/`Keywords:` blocks or lists of 3+ product names in the name, description or listing | META004 |
 | Listing metadata / listing assets | Manifest `name` over 75 / `description` over 132 characters; store icon, icon sizes, version format, screenshots and promo tiles (info or fix, never reject) | META002, META001, META003, META005, META006 |
-| Upload / package hygiene | Secrets, `.git`, `node_modules` etc. in the zip; 2 GB limit; leftover `"key"` | PKG001, PKG003, PKG002 |
+| Upload / package hygiene | Secrets, `.git`, `node_modules` etc. in the zip; 2 GB limit; leftover `"key"` | PKG001, PKG003, PKG002, PKG004 |
 | Purple Argon | Inaccurate privacy declarations (info-only checklist of what the package does) | PRIV001 |
 | Chrome compatibility | Silent breaks and behavior changes in recent Chrome versions: blob:/filesystem: popups, DNR response-header value matching without host access, `_favicon` under a `"*"` web-accessible resource, hidden Gaia response headers, withheld hosts for extension-initiated requests; `mime_types_handler` PDF permission warning (fix or info, never reject) | COMPAT001-005, PERM006 |
 
@@ -149,8 +149,8 @@ exists, leave the severity at `fix`.
 
 ## Status
 
-Chrome-only, directory or `.zip`/`.crx` input, 32 rules (PERM001-006, PRIV001, MV3001-005, FUNC001-003,
-SEC001, DNR001, OBF001, PKG001-003, META001-006, COMPAT001-005).
+Chrome-only, directory or `.zip`/`.crx` input, 33 rules (PERM001-006, PRIV001, MV3001-005, FUNC001-003,
+SEC001, DNR001, OBF001, PKG001-004, META001-006, COMPAT001-005).
 
 MV3001 (remotely hosted code, `reject`) covers HTML `<script src="https://…">`, remote
 `import`/`import()`, remote `importScripts()`, a remote `src` set on a
@@ -209,7 +209,7 @@ bare-list `info` is skipped when the list follows a functional heading, such as
 "templates (…)" or "recognized in …". `Tags:`/`Keywords:`/`Search terms:` blocks and lists
 of 3+ third-party product names stay `fix`, even under such a heading.
 
-META001, META003, META005 and META006 (listing assets, since v0.13.0) are `info` or `fix`, never `reject`: listing assets do not stop an extension loading, and 161 of the 312 corpus manifests declare no icons. META001 checks the 128x128 PNG store icon: `fix` when `icons` is declared but has no `"128"` entry, or the `"128"` image is not a PNG or is not 128x128; `info` when no `icons` are declared at all (an icon can also be set in the Developer Dashboard). META003 is `info` when an icon declared for another size (16, 32, 48, ...) is not that many pixels square. META005 is `fix` when the manifest `version` is not 1 to 4 dot-separated integers, each 0 to 65535, without leading zeros and not all zero, and, with `--previous-version <v[,v...]>` (repeatable), when it is not strictly greater than every version given (the store requires a higher version than the published one, and after a rollback higher than every version it has seen). META006 runs only with `--assets <dir>`, a folder of store listing images (one subfolder per locale for localized screenshots): `fix` for a screenshot that is not 1280x800 or 640x400, more than 5 screenshots in one locale group, or no screenshots at all; `info` for a screenshot with transparency, a missing 440x280 small promo tile, or a folder with no images. Icon dimensions are read from the image header, including inside `.zip`/`.crx` input. Measured on the corpus (312 manifests, 303 analyzed): META001 161 `info` (no icons declared) and 11 `fix`, META003 16 `info`, META005 0; one verdict changed, `api-samples/tabs/zoom` (icons declared for 16 and 48 only, no 128) from pass to needs fixes.
+META001, META003, META005 and META006 (listing assets, since v0.13.0) are `info` or `fix`, never `reject`: listing assets do not stop an extension loading, and 161 of the 312 corpus manifests declare no icons. META001 checks the 128x128 PNG store icon: `fix` when `icons` is declared but has no `"128"` entry, or the `"128"` image is not a PNG or is not 128x128; `info` when no `icons` are declared at all (an icon can also be set in the Developer Dashboard). META003 is `info` when an icon declared for another size (16, 32, 48, ...) is not that many pixels square. META005 is `fix` when the manifest `version` is not 1 to 4 dot-separated integers, each 0 to 65535, without leading zeros and not all zero, and, with `--previous-version <v[,v...]>` (repeatable), when it is not strictly greater than every version given (the store requires a higher version than the published one, and after a rollback higher than every version it has seen). META006 runs only with `--assets <dir>`, a folder of store listing images (one subfolder per locale for localized screenshots): `fix` for a screenshot that is not 1280x800 or 640x400, more than 5 screenshots in one locale group, no screenshots at all, or a folder with no images (since v0.15.0); `info` for a screenshot with transparency, a missing 440x280 small promo tile, a missing 1400x560 marquee promo tile, or a wrongly sized marquee tile (since v0.15.0; a wrongly sized image is recognized as a marquee when its file name contains "marquee", ignoring case, and it is then not counted as a screenshot). An explicitly given but empty `--previous-version` or `--assets` value is a tool error (exit 3). Icon dimensions are read from the image header, including inside `.zip`/`.crx` input. Measured on the corpus (312 manifests, 303 analyzed): META001 161 `info` (no icons declared) and 11 `fix`, META003 16 `info`, META005 0; one verdict changed, `api-samples/tabs/zoom` (icons declared for 16 and 48 only, no 128) from pass to needs fixes.
 
 PRIV001 (privacy disclosure hints, Purple Argon) is `info` only and never changes the verdict
 or the exit code. From January 2027 every Chrome Web Store submission and update must select
@@ -276,6 +276,9 @@ The package rules:
 | PKG001 | `info` | source maps (allowed, but they publish your source), test folders/`*.test.js`/`*.spec.js`, OS junk (`.DS_Store`, `__MACOSX/`, `Thumbs.db`) |
 | PKG002 | `info` | `"key"` in manifest.json (a development-only stable-ID field), for directories too |
 | PKG003 | `reject` / `info` | archive over the 2 GB package limit / within 10% of it |
+| PKG004 | `info` | directory input only: a file references the legacy Chrome Web Store API v1 (`/chromewebstore/v1.1/`, including `/upload/chromewebstore/v1.1/`) |
+
+PKG004 (since v0.15.0) runs on directory input only and reports one `info` finding per file, at the first line containing the exact text `/chromewebstore/v1.1/`. It checks the scripts and HTML pages the linter already scans, plus every `package.json`, `.sh` and `.bash` file and the `.yml`/`.yaml` files in the root `.github/workflows/` folder, within the same directory (parent folders, symbolic links and the usual excluded folders are not searched for these publishing files). From April 6, 2027, v1 requests are blocked unless they include `acknowledgeDeprecation`, and API v1 shuts down on June 30, 2027; see Google's [migration guide](https://developer.chrome.com/docs/webstore/api/migration) for moving to API v2.
 
 PKG001 and PKG003 run on archive input only: a source directory normally contains
 `node_modules`, `.git` and tests that never get zipped. Measured: the 295 Google sample
@@ -314,7 +317,7 @@ Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 | <a id="rule-meta003"></a>META003 | An icon declared for another size (16, 32, 48, ...) is not that many pixels square (info). |
 | <a id="rule-meta004"></a>META004 | The name, description or `--listing` text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam, Yellow Argon). |
 | <a id="rule-meta005"></a>META005 | The manifest version is not 1-4 dot-separated integers 0-65535, or is not higher than `--previous-version` (fix). |
-| <a id="rule-meta006"></a>META006 | With `--assets`: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, and a missing 440x280 small promo tile (fix or info). |
+| <a id="rule-meta006"></a>META006 | With `--assets`: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, a missing 440x280 small promo tile, a missing or wrongly sized 1400x560 marquee tile, and an assets folder with no images (fix or info). |
 | <a id="rule-mv3001"></a>MV3001 | Remotely hosted code is loaded (remote `<script src>`, import, importScripts, injected script, or chrome.scripting files). |
 | <a id="rule-mv3002"></a>MV3002 | Strings are executed as code (eval, new Function, string timers). |
 | <a id="rule-mv3003"></a>MV3003 | The manifest is Manifest V2, which the Chrome Web Store no longer accepts. |
@@ -332,6 +335,7 @@ Every rule ID (use them with `--ignore`; SARIF `helpUri` links here).
 | <a id="rule-pkg001"></a>PKG001 | The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths). |
 | <a id="rule-pkg002"></a>PKG002 | manifest.json sets "key", a development-only field. |
 | <a id="rule-pkg003"></a>PKG003 | The package exceeds, or is close to, the Chrome Web Store 2 GB limit. |
+| <a id="rule-pkg004"></a>PKG004 | A directory contains a reference to the legacy Chrome Web Store API v1, which shuts down on June 30, 2027 (info). |
 | <a id="rule-sec001"></a>SEC001 | A declarativeNetRequest rule removes or overrides sites' security headers (CSP, X-Frame-Options, COOP/COEP/CORP, HSTS). |
 
 ## Telemetry (opt-in, off by default)

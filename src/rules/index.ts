@@ -12,8 +12,9 @@ import { localeRules } from "./locales.js";
 import { privacyRules } from "./privacy.js";
 import { assetRules } from "./assets.js";
 import { compatRules } from "./compat.js";
+import { webStoreApi } from "./webstore-api.js";
 
-export const allRules: Rule[] = [...permissionRules, ...mv3Rules, ...fileRules, ...securityRules, ...obfuscationRules, ...packageRules, ...listingRules, ...dnrRules, ...localeRules, ...privacyRules, ...assetRules, ...compatRules];
+export const allRules: Rule[] = [...permissionRules, ...mv3Rules, ...fileRules, ...securityRules, ...obfuscationRules, ...packageRules, ...listingRules, ...dnrRules, ...localeRules, ...privacyRules, ...assetRules, ...compatRules, webStoreApi];
 
 /** Run every rule and return all findings, ordered reject → fix → info. */
 export function runRules(model: ExtensionModel): Finding[] {

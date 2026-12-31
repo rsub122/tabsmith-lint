@@ -187,29 +187,38 @@ describe("META006: --assets screenshots and promo tiles", () => {
     expect(only(r, "META006")).toEqual([]);
   });
   it("wrong screenshot size -> fix", () => {
-    const r = lint(ext, { assets: { "s1.png": png(1280, 800), "bad.png": png(1000, 800), "promo.png": png(440, 280) } });
+    const r = lint(ext, { assets: { "s1.png": png(1280, 800), "bad.png": png(1000, 800), "promo.png": png(440, 280), "marquee.png": png(1400, 560) } });
     const f = only(r, "META006");
     expect(f.map((x) => [x.severity, x.title])).toEqual([["fix", 'Screenshot "bad.png" is 1000x800']]);
   });
   it("more than 5 screenshots in one group -> fix; per-locale subfolders count separately", () => {
     const six: Files = {}; for (let i = 1; i <= 6; i++) six[`s${i}.png`] = png(1280, 800);
     six["promo.png"] = png(440, 280);
+    six["marquee.png"] = png(1400, 560);
     expect(only(lint(ext, { assets: six }), "META006").map((x) => x.severity)).toEqual(["fix"]);
-    const loc: Files = { "promo.png": png(440, 280) };
+    const loc: Files = { "promo.png": png(440, 280), "marquee.png": png(1400, 560) };
     for (let i = 1; i <= 3; i++) { loc[`en/s${i}.png`] = png(1280, 800); loc[`de/s${i}.png`] = png(640, 400); }
     expect(only(lint(ext, { assets: loc }), "META006")).toEqual([]);
   });
   it("transparent screenshot -> info only", () => {
-    const r = lint(ext, { assets: { "s1.png": png(1280, 800, { alpha: true }), "promo.png": png(440, 280) } });
+    const r = lint(ext, { assets: { "s1.png": png(1280, 800, { alpha: true }), "promo.png": png(440, 280), "marquee.png": png(1400, 560) } });
     expect(only(r, "META006").map((x) => [x.severity, x.title])).toEqual([["info", 'Screenshot "s1.png" has transparency']]);
     expect(r.verdict).toBe("pass");
   });
-  it("missing small promo tile -> info; no images -> info", () => {
-    expect(only(lint(ext, { assets: { "s1.png": png(1280, 800) } }), "META006").map((x) => x.severity)).toEqual(["info"]);
-    expect(only(lint(ext, { assets: { "readme.txt": "x" } }), "META006").map((x) => x.severity)).toEqual(["info"]);
+  it("missing small promo tile -> info; no images -> fix", () => {
+    expect(only(lint(ext, { assets: { "s1.png": png(1280, 800), "marquee.png": png(1400, 560) } }), "META006").map((x) => [x.severity, x.title])).toEqual([["info", "No 440x280 small promo tile in --assets"]]);
+    for (const assets of [{}, { "readme.txt": "x" }, { ".hidden.png": png(1280, 800) }] as Files[]) {
+      const r = lint(ext, { assets });
+      const f = only(r, "META006");
+      expect(f).toHaveLength(1);
+      expect(f[0].severity).toBe("fix");
+      expect(f[0].title).toContain("No images found in --assets");
+      expect(f[0].message).toContain("at least 1 screenshot");
+      expect(r.verdict).toBe("needs_fixes");
+    }
   });
   it("a group with no valid screenshot -> fix", () => {
-    const f = only(lint(ext, { assets: { "promo.png": png(440, 280), "en/a.png": png(800, 600) } }), "META006");
+    const f = only(lint(ext, { assets: { "promo.png": png(440, 280), "en/a.png": png(800, 600), "marquee.png": png(1400, 560) } }), "META006");
     expect(f.map((x) => [x.severity, x.title])).toEqual([["fix", 'Screenshot "en/a.png" is 800x600']]);
   });
   it("never reports reject", () => {
@@ -221,7 +230,7 @@ describe("META006: --assets screenshots and promo tiles", () => {
 describe("CLI: --assets and --previous-version", () => {
   const ctx = { env: { TABSMITH_TELEMETRY: "0" }, interactive: false };
   it("accepts both flags, and --flag=value form", () => {
-    withDir({ "manifest.json": manifest({ ...GOOD_ICONS, version: "1.0.0" }), ...goodIconFiles, "assets/s.png": png(100, 100), "assets/p.png": png(440, 280) }, (d) => {
+    withDir({ "manifest.json": manifest({ ...GOOD_ICONS, version: "1.0.0" }), ...goodIconFiles, "assets/s.png": png(100, 100), "assets/p.png": png(440, 280), "assets/marquee.png": png(1400, 560) }, (d) => {
       const r = run([d, "--assets", join(d, "assets"), "--previous-version", "1.0.0", "--format", "json"], ctx);
       const ids = JSON.parse(r.stdout!).browsers.chrome.findings.map((f: any) => f.ruleId).sort();
       expect(ids).toEqual(["META005", "META006"]);
@@ -258,10 +267,107 @@ describe("CLI: --assets and --previous-version", () => {
 describe("META006: edge cases", () => {
   const ext = { "manifest.json": manifest(GOOD_ICONS), ...goodIconFiles };
   it("only promo tiles -> fix: no screenshots", () => {
-    const f = only(lint(ext, { assets: { "promo.png": png(440, 280) } }), "META006");
+    const f = only(lint(ext, { assets: { "promo.png": png(440, 280), "marquee.png": png(1400, 560) } }), "META006");
     expect(f.map((x) => [x.severity, x.title])).toEqual([["fix", "No screenshots in --assets " + f[0].title.split("--assets ")[1]]]);
   });
   it("a 128x128 icon copy is ignored", () => {
-    expect(only(lint(ext, { assets: { "icon128.png": png(128, 128), "s.png": png(1280, 800), "p.png": png(440, 280) } }), "META006")).toEqual([]);
+    expect(only(lint(ext, { assets: { "icon128.png": png(128, 128), "s.png": png(1280, 800), "p.png": png(440, 280), "marquee.png": png(1400, 560) } }), "META006")).toEqual([]);
+  });
+});
+
+describe("META006: 1400x560 marquee tile", () => {
+  const ext = { "manifest.json": manifest(GOOD_ICONS), ...goodIconFiles };
+  const base = { "s1.png": png(1280, 800), "promo.png": png(440, 280) };
+
+  it("missing marquee -> info only, verdict stays pass", () => {
+    const r = lint(ext, { assets: base });
+    const f = only(r, "META006");
+    expect(f.map((x) => [x.severity, x.title])).toEqual([["info", "No 1400x560 marquee promo tile in --assets"]]);
+    expect(f[0].message).toContain("optional");
+    expect(r.verdict).toBe("pass");
+  });
+  it("a 1400x560 image in a subfolder satisfies the check regardless of its name", () => {
+    expect(only(lint(ext, { assets: { ...base, "promo/banner.jpg": jpeg(1400, 560) } }), "META006")).toEqual([]);
+  });
+  it("wrongly sized file named marquee -> info and not counted as a screenshot", () => {
+    const r = lint(ext, { assets: { ...base, "de/Store-MARQUEE.png": png(1200, 500) } });
+    const f = only(r, "META006");
+    expect(f.map((x) => [x.severity, x.title])).toEqual([["info", 'Marquee tile "de/Store-MARQUEE.png" is 1200x500, not 1400x560']]);
+    expect(f[0].file).toMatch(/de\/Store-MARQUEE\.png$/);
+    expect(r.verdict).toBe("pass");
+  });
+  it("reports each wrongly sized or unreadable marquee even when a valid one exists", () => {
+    const f = only(lint(ext, { assets: { ...base, "a-marquee.png": png(1400, 560), "b-marquee.png": png(560, 1400), "c-marquee.png": "broken" } }), "META006");
+    expect(f.map((x) => [x.severity, x.title])).toEqual([
+      ["info", 'Marquee tile "b-marquee.png" is 560x1400, not 1400x560'],
+      ["info", 'Marquee tile "c-marquee.png" is unreadable, size unreadable, not 1400x560'],
+    ]);
+  });
+  it("only a wrongly sized marquee still reports missing screenshots", () => {
+    const f = only(lint(ext, { assets: { "promo.png": png(440, 280), "marquee.png": png(100, 100) } }), "META006");
+    expect(f.map((x) => x.severity)).toEqual(["fix", "info"]);
+    expect(f[0].title).toContain("No screenshots");
+  });
+  it("valid screenshots named after a marquee remain screenshots", () => {
+    const f = only(lint(ext, { assets: { "marquee-screenshot.png": png(1280, 800), "promo.png": png(440, 280) } }), "META006");
+    expect(f.map((x) => x.title)).toEqual(["No 1400x560 marquee promo tile in --assets"]);
+  });
+  it("a folder named marquee does not make its files marquee tiles", () => {
+    const f = only(lint(ext, { assets: { ...base, "promo2/marquee/x.png": png(10, 10) } }), "META006");
+    expect(f.map((x) => [x.severity, x.title])).toEqual([
+      ["fix", 'Screenshot "promo2/marquee/x.png" is 10x10'],
+      ["info", "No 1400x560 marquee promo tile in --assets"],
+    ]);
+  });
+});
+
+describe("CLI: empty --previous-version and --assets", () => {
+  const ctx = { env: { TABSMITH_TELEMETRY: "0" }, interactive: false };
+  const ext = { "manifest.json": manifest(GOOD_ICONS), ...goodIconFiles };
+
+  it("rejects every occurrence of --previous-version that gives no version", () => {
+    withDir(ext, (d) => {
+      const cases = [
+        ["--previous-version"],
+        ["--previous-version", ""],
+        ["--previous-version", "   "],
+        ["--previous-version", ","],
+        ["--previous-version="],
+        ["--previous-version= , "],
+        ["--previous-version", "0.9", "--previous-version="],
+        ["--previous-version=", "--previous-version", "0.9"],
+        ["--previous-version=", "--fail-on", "none"],
+      ];
+      for (const args of cases) {
+        const r = run([d, ...args], ctx);
+        expect(r.exitCode, JSON.stringify(args)).toBe(3);
+        expect(r.stderr, JSON.stringify(args)).toContain("Invalid --previous-version: no version given");
+        expect(r.stdout).toBeUndefined();
+      }
+    });
+  });
+  it("still accepts repeated and trailing-comma version lists, and omitting the flag", () => {
+    withDir(ext, (d) => {
+      expect(run([d], ctx).exitCode).toBe(0);
+      expect(run([d, "--previous-version", "0.8,", "--previous-version=0.9"], ctx).exitCode).toBe(0);
+    });
+  });
+  it("rejects empty --assets values", () => {
+    withDir(ext, (d) => {
+      for (const args of [["--assets"], ["--assets", ""], ["--assets="]]) {
+        const r = run([d, "--fail-on", "none", ...args], ctx);
+        expect(r.exitCode).toBe(3);
+        expect(r.stderr).toContain("Cannot read --assets directory: (missing value)");
+      }
+    });
+  });
+  it("an assets folder without images exits 1; --fail-on reject and --ignore still apply", () => {
+    withDir(ext, (d) => {
+      const empty = join(d, "empty");
+      mkdirSync(empty);
+      expect(run([d, "--assets", empty], ctx).exitCode).toBe(1);
+      expect(run([d, "--assets", empty, "--fail-on", "reject"], ctx).exitCode).toBe(0);
+      expect(run([d, "--assets", empty, "--ignore", "META006"], ctx).exitCode).toBe(0);
+    });
   });
 });

@@ -12,7 +12,7 @@ import type {
 } from "./model.js";
 import { loadManifest, ManifestError } from "./manifest.js";
 import { extractArchive, isArchivePath } from "./archive.js";
-import { discoverFiles, isScript, isHtml, isWithinRoot, refToRelPath } from "./file-discovery.js";
+import { discoverFiles, discoverReleaseFiles, isScript, isHtml, isWithinRoot, refToRelPath } from "./file-discovery.js";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stripBom } from "./source-lines.js";
@@ -114,7 +114,7 @@ export function analyze(rootDir: string, options: AnalyzeOptions): LintReport {
     ...(options.listing ? { listing: options.listing } : {}),
     ...(options.previousVersions?.length ? { previousVersions: options.previousVersions } : {}),
     ...(options.assets ? { assets: options.assets } : {}),
-    ...(options.package ? { package: options.package } : {}),
+    ...(options.package ? { package: options.package } : { releaseFiles: discoverReleaseFiles(rootDir) }),
   };
 
   const ruleFindings = runRules(model);

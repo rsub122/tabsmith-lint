@@ -122,6 +122,12 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
   let listingPath: string | undefined;
   let assetsDir: string | undefined;
   const previousVersions: string[] = [];
+  let emptyPreviousVersion = false;
+  const addPreviousVersions = (value: string | undefined) => {
+    const parsed = (value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (!parsed.length) emptyPreviousVersion = true;
+    previousVersions.push(...parsed);
+  };
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -132,9 +138,9 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
     else if (arg === "--fail-on") failOn = argv[++i] ?? "";
     else if (arg === "--listing") listingPath = argv[++i] ?? "";
     else if (arg === "--assets") assetsDir = argv[++i] ?? "";
-    else if (arg === "--previous-version") previousVersions.push(...(argv[++i] ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+    else if (arg === "--previous-version") addPreviousVersions(argv[++i]);
     else if (arg.startsWith("--assets=")) assetsDir = arg.slice("--assets=".length);
-    else if (arg.startsWith("--previous-version=")) previousVersions.push(...arg.slice("--previous-version=".length).split(",").map((x) => x.trim()).filter(Boolean));
+    else if (arg.startsWith("--previous-version=")) addPreviousVersions(arg.slice("--previous-version=".length));
     else if (arg === "--telemetry") telemetry = argv[++i] ?? "";
     else if (arg === "-h" || arg === "--help") return { exitCode: 0, stdout: helpText() };
     else if (arg === "-v" || arg === "--version") return { exitCode: 0, stdout: version() };
@@ -183,6 +189,7 @@ export function run(argv: string[], ctx: RunContext = defaultContext()): CliResu
       return { exitCode: 3, stderr: "Cannot read --assets directory: " + (assetsDir || "(missing value)") };
     }
   }
+  if (emptyPreviousVersion) return { exitCode: 3, stderr: "Invalid --previous-version: no version given (expected 1 to 4 dot-separated integers, e.g. 1.2.0). Pass a version or omit --previous-version." };
   const badPrev = previousVersions.filter((v) => !parseChromeVersion(v));
   if (badPrev.length) return { exitCode: 3, stderr: "Invalid --previous-version " + badPrev.map((v) => JSON.stringify(v)).join(", ") + " (expected 1 to 4 dot-separated integers, e.g. 1.2.0)." };
 

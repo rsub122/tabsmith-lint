@@ -277,7 +277,7 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
                 ],
               },
               "shortDescription": {
-                "text": "With --assets: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, and a missing 440x280 small promo tile.",
+                "text": "With --assets: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, a missing 440x280 small promo tile, a missing or wrongly sized 1400x560 marquee tile, and an assets folder with no images.",
               },
             },
             {
@@ -526,6 +526,20 @@ exports[`SARIF: fixture snapshot > remote-script renders stably 1`] = `
               },
               "shortDescription": {
                 "text": "The package exceeds, or is close to, the Chrome Web Store 2 GB limit.",
+              },
+            },
+            {
+              "helpUri": "https://github.com/rsub122/tabsmith-lint#rule-pkg004",
+              "id": "PKG004",
+              "name": "LegacyWebStoreApi",
+              "properties": {
+                "tags": [
+                  "chrome-extension",
+                  "manifest-v3",
+                ],
+              },
+              "shortDescription": {
+                "text": "A directory contains a reference to the legacy Chrome Web Store API v1, which shuts down on June 30, 2027 (info).",
               },
             },
             {

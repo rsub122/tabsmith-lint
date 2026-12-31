@@ -10,7 +10,7 @@ export const KNOWN_RULE_IDS: readonly string[] = [
   "OBF001",
   "PARSE",
   "PERM001", "PERM002", "PERM003", "PERM004", "PERM005", "PERM006", "PRIV001",
-  "PKG001", "PKG002", "PKG003",
+  "PKG001", "PKG002", "PKG003", "PKG004",
   "SEC001",
 ];
 
@@ -41,7 +41,7 @@ export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
   META003: { name: "IconSizeMismatch", shortDescription: "An icon declared for another size (16, 32, 48, ...) is not that many pixels square." },
   META004: { name: "KeywordSpam", shortDescription: "The name, description or listing text has a Tags:/Keywords: block or names 3+ third-party products (keyword spam).", chromeViolation: "Yellow Argon" },
   META005: { name: "ManifestVersion", shortDescription: "The manifest version is not 1-4 dot-separated integers 0-65535, or is not higher than --previous-version." },
-  META006: { name: "StoreListingAssets", shortDescription: "With --assets: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, and a missing 440x280 small promo tile." },
+  META006: { name: "StoreListingAssets", shortDescription: "With --assets: screenshots that are not 1280x800 or 640x400, not 1-5 per locale group, or transparent, a missing 440x280 small promo tile, a missing or wrongly sized 1400x560 marquee tile, and an assets folder with no images." },
   MV3001: { name: "RemotelyHostedCode", shortDescription: "Remotely hosted code is loaded (remote <script src>, import, importScripts, injected script, or chrome.scripting files).", chromeViolation: "Blue Argon" },
   MV3002: { name: "StringExecution", shortDescription: "Strings are executed as code (eval, new Function, string timers).", chromeViolation: "Blue Argon" },
   MV3003: { name: "ManifestV2", shortDescription: "The manifest is Manifest V2, which the Chrome Web Store no longer accepts." },
@@ -59,5 +59,6 @@ export const RULE_INFO: Readonly<Record<string, RuleInfo>> = {
   PKG001: { name: "FilesThatShouldNotShip", shortDescription: "The upload contains files that should not ship (.env, private keys, .git, node_modules, source maps, tests, OS junk, unsafe paths)." },
   PKG002: { name: "ManifestKey", shortDescription: "manifest.json sets \"key\", a development-only field." },
   PKG003: { name: "PackageSizeLimit", shortDescription: "The package exceeds, or is close to, the Chrome Web Store 2 GB limit." },
+  PKG004: { name: "LegacyWebStoreApi", shortDescription: "A directory contains a reference to the legacy Chrome Web Store API v1, which shuts down on June 30, 2027 (info)." },
   SEC001: { name: "DnrStripsSecurityHeaders", shortDescription: "A declarativeNetRequest rule removes or overrides sites' security headers (CSP, X-Frame-Options, COOP/COEP/CORP, HSTS)." },
 };

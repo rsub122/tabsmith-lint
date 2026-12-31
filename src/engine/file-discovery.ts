@@ -118,6 +118,27 @@ export function discoverFiles(rootDir: string, refs: ManifestRefs, options: Disc
   return [...byRel.values()];
 }
 
+/** Publishing files checked only by PKG004, for directory input. Kept separate
+ *  from discoverFiles so the other rules and the scanned-file stats are unchanged. */
+export function discoverReleaseFiles(rootDir: string): VirtualFile[] {
+  const out: VirtualFile[] = [];
+  walk(rootDir, rootDir, EXCLUDE_DIRS, (abs) => {
+    const rel = toRel(rootDir, abs);
+    const lower = rel.toLowerCase();
+    const base = posix.basename(lower);
+    const workflow = lower.startsWith(".github/workflows/") && (lower.endsWith(".yml") || lower.endsWith(".yaml"));
+    if (base !== "package.json" && !lower.endsWith(".sh") && !lower.endsWith(".bash") && !workflow) return;
+    try {
+      const st = statSync(abs);
+      if (!st.isFile() || st.size > 5 * 1024 * 1024) return;
+      out.push({ relPath: rel, absPath: abs, content: stripBom(readFileSync(abs, "utf8")), discoveredBy: "fallback" });
+    } catch {
+      // An unreadable publishing file does not stop the rest of the analysis.
+    }
+  });
+  return out.sort((a, b) => (a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0));
+}
+
 function walk(rootDir: string, dir: string, exclude: Set<string>, onFile: (abs: string) => void) {
   let entries: import("node:fs").Dirent[];
   try {

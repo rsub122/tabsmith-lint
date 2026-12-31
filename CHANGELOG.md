@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] - 2026-12-31
+
+### Added
+- **New rule PKG004: legacy Chrome Web Store API v1, `info` only.** On directory input,
+  flags scripts, HTML pages, `package.json` files, shell scripts and GitHub workflows that
+  contain `/chromewebstore/v1.1/`. From April 6, 2027, v1 requests require
+  `acknowledgeDeprecation`, and v1 shuts down on June 30, 2027. The finding links to the
+  API v2 migration guide. Archives (.zip/.crx) are not checked by this rule.
+- **META006 marquee tile notes, `info` only.** With `--assets`, reports an optional 1400x560
+  marquee promo tile that is missing, or an image whose file name contains "marquee" and
+  that is not 1400x560. A wrongly sized marquee was previously reported as a `fix` for a
+  wrong screenshot size; it is now `info` and is not counted as a screenshot.
+
+### Fixed
+- **Empty `--previous-version` is an error.** An explicitly given `--previous-version` with
+  no version (empty, whitespace, only commas, or no value) now exits with code 3 instead of
+  silently skipping the version comparison. Empty GitHub Action inputs are still omitted
+  by the Action and remain unaffected.
+- **Empty `--assets` folder is a fix.** An `--assets` folder with no images now gives a
+  META006 `fix` instead of `info`, because the Chrome Web Store requires at least one
+  screenshot. An empty `--assets` value remains a tool error.
+
 ## [0.14.1] - 2026-12-28
 
 ### Fixed
